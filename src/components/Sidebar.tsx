@@ -2,8 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import ThemeToggle from "@/components/ThemeToggle";
+import { useState, type ReactNode } from "react";
 
 type Item = { href: string; label: string; icon: string; highlight?: boolean };
 
@@ -45,7 +44,7 @@ function NavLink({ item, active, onNavigate }: { item: Item; active: boolean; on
   );
 }
 
-export default function Sidebar({ user, logoutAction }: { user: { nom: string; role: string }; logoutAction: () => Promise<void> }) {
+export default function Sidebar({ topRight }: { topRight: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false); // tiroir de navigation (mobile uniquement)
   const close = () => setOpen(false);
@@ -57,7 +56,10 @@ export default function Sidebar({ user, logoutAction }: { user: { nom: string; r
     <>
     <header className="sticky top-0 z-40 flex items-center justify-between border-b border-border bg-card px-4 py-2 md:hidden">
       <span className="text-lg font-semibold">🌱 Potager</span>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Ouvrir le menu" aria-expanded={open} className="rounded-lg px-3 py-1.5 text-xl hover:bg-black/5 dark:hover:bg-white/5">☰</button>
+      <div className="flex items-center gap-2">
+        {topRight}
+        <button type="button" onClick={() => setOpen(true)} aria-label="Ouvrir le menu" aria-expanded={open} className="rounded-lg px-3 py-1.5 text-xl hover:bg-black/5 dark:hover:bg-white/5">☰</button>
+      </div>
     </header>
     {open && <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={close} aria-hidden />}
     <aside className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col gap-1 overflow-y-auto border-r border-border bg-card p-3 transition-transform md:static md:w-60 md:shrink-0 md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
@@ -87,11 +89,6 @@ export default function Sidebar({ user, logoutAction }: { user: { nom: string; r
           ))}
         </nav>
       )}
-      <div className="mt-auto px-1 pt-4"><ThemeToggle /></div>
-      <form action={logoutAction} className="flex items-center justify-between px-3 pt-3 text-sm">
-        <span className="truncate text-muted">{user.nom}</span>
-        <button className="text-xs underline">Déconnexion</button>
-      </form>
     </aside>
     </>
   );

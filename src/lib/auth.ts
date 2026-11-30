@@ -6,7 +6,7 @@ import { all, get, run } from "./db";
 export const SESSION_COOKIE = "potager_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 
-export type User = { id: number; email: string; nom: string; role: "admin" | "user" };
+export type User = { id: number; email: string; nom: string; role: "admin" | "user"; avatar: string | null };
 
 export function hashPassword(pwd: string): string {
   const salt = crypto.randomBytes(16);
@@ -51,7 +51,7 @@ export async function currentUser(): Promise<User | null> {
   if (!id) return null;
   return (
     get<User>(
-      `SELECT u.id, u.email, u.nom, u.role FROM sessions s
+      `SELECT u.id, u.email, u.nom, u.role, u.avatar FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.id = ? AND s.expires_at > ?`,
       id,
@@ -73,5 +73,5 @@ export async function requireAdmin(): Promise<User> {
 }
 
 export function listUsers(): User[] {
-  return all<User>("SELECT id, email, nom, role FROM users ORDER BY id");
+  return all<User>("SELECT id, email, nom, role, avatar FROM users ORDER BY id");
 }

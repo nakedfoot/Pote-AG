@@ -183,6 +183,8 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_irrigation_log ON irrigation_log(canal_id, ts);
   `,
+  // v14 : photo de profil (avatar) de l'utilisateur, chemin /uploads/…
+  `ALTER TABLE users ADD COLUMN avatar TEXT;`,
 ];
 
 const g = globalThis as unknown as { __db?: DatabaseSync };

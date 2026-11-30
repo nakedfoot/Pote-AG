@@ -19,6 +19,17 @@ export async function saveUpload(file: File, plantId: number): Promise<string> {
   return `/uploads/${name}`;
 }
 
+/** Enregistre l'avatar d'un utilisateur : carré 256 px, JPEG. Retourne le chemin public. */
+export async function saveAvatar(file: File, userId: number): Promise<string> {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+  const sharp = await loadSharp();
+  const buf = Buffer.from(await file.arrayBuffer());
+  const out = await sharp(buf).rotate().resize({ width: 256, height: 256, fit: "cover" }).jpeg({ quality: 85 }).toBuffer();
+  const name = `avatar-${userId}-${Date.now()}.jpg`;
+  fs.writeFileSync(path.join(UPLOAD_DIR, name), out);
+  return `/uploads/${name}`;
+}
+
 // ---------- Plan du jardin (image de fond de la vue potager) ----------
 export const PLAN_FILE = path.join(DATA_DIR, "plan.jpg");
 

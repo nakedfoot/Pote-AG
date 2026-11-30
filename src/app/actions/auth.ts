@@ -1,12 +1,15 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { get, run } from "@/lib/db";
+import { deleteUpload, saveAvatar } from "@/lib/image";
 import {
   createSession,
   destroySession,
   hashPassword,
   requireAdmin,
+  requireUser,
   userCount,
   verifyPassword,
 } from "@/lib/auth";
@@ -36,6 +39,25 @@ export async function login(formData: FormData) {
 export async function logout() {
   await destroySession();
   redirect("/login");
+}
+
+/** Change (ou retire) la photo de profil de l'utilisateur connecté. */
+export async function setAvatar(formData: FormData) {
+  const me = await requireUser();
+  const file = formData.get("avatar");
+  if (formData.get("remove") === "1") {
+    deleteUpload(me.avatar);
+    run("UPDATE users SET avatar = NULL WHERE id = ?", me.id);
+  } else if (file instanceof File && file.size > 0 && file.size <= 10 * 1024 * 1024) {
+    try {
+      const path = await saveAvatar(file, me.id);
+      deleteUpload(me.avatar);
+      run("UPDATE users SET avatar = ? WHERE id = ?", path, me.id);
+    } catch (e) {
+      console.error("[potager] avatar impossible :", (e as Error).message);
+    }
+  }
+  revalidatePath("/", "layout");
 }
 
 export async function addUser(formData: FormData) {
