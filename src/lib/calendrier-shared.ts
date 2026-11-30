@@ -18,7 +18,7 @@ export type Voie = {
   defaut: Plage[];
   /** Dates saisies à la main pour cette année ; null = aucune (on affiche celles de la fiche) */
   manuel: Plage[] | null;
-  /** Dates réelles du plant (semis fait, plantation faite, récolte prévue) */
+  /** Date de récolte prévue sur la fiche */
   reel: string | null;
 };
 export type Ligne = {

@@ -290,7 +290,7 @@ export default function CalendrierGlobal({ annee, aujourdhui, plants, projets, s
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-4 rounded-sm bg-gray-500" />plein : saisi à la main</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-4 rounded-sm bg-gray-500 opacity-60" />pâle : mois de la fiche</span>
-        <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rotate-45 border-2 border-white bg-black/70 dark:border-black dark:bg-white" />date réelle du plant</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rotate-45 border-2 border-white bg-black/70 dark:border-black dark:bg-white" />récolte prévue sur la fiche</span>
       </div>
 
       <div className="card overflow-x-auto p-0">
@@ -342,7 +342,7 @@ export default function CalendrierGlobal({ annee, aujourdhui, plants, projets, s
                 items: tout.flatMap((l) => {
                   if (!l.actions.includes(k)) return [];
                   const c = contenu(l, k);
-                  const textes = [...c.plages.map((p) => plageFr(p)), ...(c.reel ? [`${fr(c.reel)} (date du plant)`] : [])];
+                  const textes = [...c.plages.map((p) => plageFr(p)), ...(c.reel ? [`${fr(c.reel)} (prévue sur la fiche)`] : [])];
                   return textes.length ? [{ l, texte: textes.join(", "), manuel: c.manuel }] : [];
                 }),
               }))

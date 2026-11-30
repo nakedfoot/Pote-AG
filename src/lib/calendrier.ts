@@ -37,9 +37,9 @@ export function lignesCalendrier(annee: number): { plants: Ligne[]; projets: Lig
   const dansAnnee = (d: string | null) => (d && d.slice(0, 4) === String(annee) ? d.slice(0, 10) : null);
 
   const plants = listPlants().map<Ligne>((p) => {
+    // Le calendrier indique quand agir : seules les dates à venir (récolte prévue) sont repérées,
+    // pas le semis ni la plantation déjà effectués.
     const reels: Partial<Record<ActionKey, string | null>> = {
-      semis: dansAnnee(p.date_semis),
-      plantation: dansAnnee(p.date_plantation),
       recolte: dansAnnee(p.date_recolte_prevue),
     };
     return {
