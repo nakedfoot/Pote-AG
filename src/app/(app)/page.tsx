@@ -96,8 +96,6 @@ export default function SynthesePage() {
       <AutoRefresh seconds={30} />
       <h1 className="text-2xl font-semibold">📊 Synthèse</h1>
 
-      <ZonesIrrigation />
-
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Kpi icone="🌱" valeur={items.length} label="plants suivis" />
         <Kpi icone="💧" valeur={secs.length} label="sol trop sec (capteur)" alerte />
@@ -105,6 +103,8 @@ export default function SynthesePage() {
         <Kpi icone="⚠️" valeur={surveiller} label="à surveiller" alerte />
         <Kpi icone="🧺" valeur={recoltes} label="récoltes proches" />
       </div>
+
+      <ZonesIrrigation />
 
       {previsions.length > 0 && (
         <section className="card space-y-2">

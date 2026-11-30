@@ -30,7 +30,7 @@ function Capteur({ c }: { c: CapteurZone }) {
     <li className="flex items-center gap-2 py-1.5 text-sm" title={`${c.capteur} — ${c.plants.join(", ")}`}>
       <span className={`h-2 w-2 shrink-0 rounded-full ${DOT[c.etat]}`} aria-hidden />
       <span aria-hidden>{m.icone}</span>
-      <span className="min-w-0 flex-1 truncate text-muted">{c.capteur}</span>
+      <span className="min-w-0 flex-1 truncate">{m.label}</span>
       {c.batterie !== null && c.batterie <= BATTERIE_BASSE && <span className="rounded-full bg-red-100 px-1.5 text-xs text-red-700" title={`Batterie ${c.batterie} %`}>🔋</span>}
       {c.perime && <span className="text-xs text-amber-600" title={`Dernière mesure ${ilYa(c.ts)}`}>⏱</span>}
       <span className={`font-semibold tabular-nums ${COULEUR_ETAT[c.etat]}`}>
