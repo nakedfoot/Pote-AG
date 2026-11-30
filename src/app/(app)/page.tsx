@@ -1,200 +1,179 @@
 import Link from "next/link";
 import { arroser } from "@/app/actions/garden";
 import AutoRefresh from "@/components/AutoRefresh";
-import { Gauge, Sparkline } from "@/components/Charts";
-import { recentSeries } from "@/lib/history";
-import { METRICS, STATUTS } from "@/lib/metrics";
-import { rappelIcone, rappelsDuPlant } from "@/lib/rappels";
-import { ageJours, ilYa, listPlants, plantStatus, type Plant, type PlantRow, type PlantStatus } from "@/lib/queries";
+import ZonesIrrigation from "@/components/ZonesIrrigation";
+import { libelleQuand } from "@/lib/irrigation";
+import { listPrevisions } from "@/lib/irrigation-service";
+import { METRICS } from "@/lib/metrics";
+import { rappelsDuPlant } from "@/lib/rappels";
+import { getIrrigationSettings } from "@/lib/settings";
+import { ageJours, listPlants, plantStatus, type PlantRow, type PlantStatus } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
-const DOT = { ok: "bg-green-500", bas: "bg-amber-500", haut: "bg-red-500", inconnu: "bg-gray-400" } as const;
-const FILTRES = { tout: "Tout", surveiller: "À surveiller", arroser: "À arroser" } as const;
-type Filtre = keyof typeof FILTRES;
+/** Sans capteur : un plant arrosé il y a plus de ce nombre de jours (ou jamais) est signalé. */
+const SANS_CAPTEUR_JOURS = 3;
 
-type Item = { p: PlantRow; s: PlantStatus; surveiller: boolean };
+type Item = { p: PlantRow; s: PlantStatus };
 
-function Vignette({ p, s }: { p: PlantRow; s: PlantStatus }) {
-  const age = ageJours(p.date_plantation);
-  const sol = s.mesures.find((m) => m.metrique === "hum_sol");
-  const temp = s.mesures.find((m) => m.metrique === "temp_air");
-  const autres = s.mesures.filter((m) => m.metrique !== "hum_sol" && m.metrique !== "temp_air");
-  const spark = (temp ?? sol) ? recentSeries(p as Plant).find((x) => x.metrique === (temp ? "temp_air" : "hum_sol")) : undefined;
-  const dernier = s.dernierArrosage ? ageJours(s.dernierArrosage) : null;
-
+function Kpi({ icone, valeur, label, alerte }: { icone: string; valeur: number; label: string; alerte?: boolean }) {
   return (
-    <div className="card relative flex flex-col gap-2 transition hover:shadow-md">
-      <Link href={`/plants/${p.id}`} className="absolute inset-0 rounded-xl" aria-label={`Ouvrir ${p.nom}`} />
-      {/* Photo ronde, en haut à gauche, qui déborde du cadre */}
-      <div className="pointer-events-none absolute -left-6 -top-8 z-10 h-32 w-32 overflow-hidden rounded-full border-4 border-card bg-green-100 shadow-md dark:bg-green-900/40">
-        {p.photo ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img src={p.photo} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <span className="flex h-full w-full items-center justify-center text-5xl">🌱</span>
-        )}
+    <div className={`card flex items-center gap-3 ${alerte && valeur > 0 ? "border-amber-400" : ""}`}>
+      <span className="text-3xl" aria-hidden>{icone}</span>
+      <div>
+        <div className="text-2xl font-semibold leading-none">{valeur}</div>
+        <div className="mt-1 text-xs text-muted">{label}</div>
       </div>
-      <div className="flex min-h-20 items-start gap-2 pl-28">
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-medium">{p.nom}</div>
-          <div className="truncate text-xs text-muted">
-            {p.variete ? `${p.variete} · ` : ""}{STATUTS[p.statut as keyof typeof STATUTS] ?? p.statut}{age !== null && ` · ${age} j`}
-          </div>
-        </div>
-        <span className={`mt-1 h-3 w-3 shrink-0 rounded-full ${DOT[s.pire]}`} title={s.mesures.length ? "État global selon les seuils" : "Pas de capteur associé"} />
-      </div>
-
-      {s.mesures.length === 0 ? (
-        <div className="text-xs text-muted">Pas de capteur associé</div>
-      ) : (
-        <>
-          {sol && (
-            <div className="space-y-1">
-              <div className="flex justify-between text-sm">
-                <span>{METRICS.hum_sol.icone} Sol</span>
-                <span className={sol.etat === "bas" ? "font-semibold text-amber-600" : sol.etat === "haut" ? "font-semibold text-red-600" : ""}>
-                  {sol.valeur ?? "—"} {METRICS.hum_sol.unite}
-                </span>
-              </div>
-              <Gauge value={sol.valeur} min={p.hum_sol_min} max={p.hum_sol_max} />
-            </div>
-          )}
-          {temp && (
-            <div className="flex items-center justify-between text-sm">
-              <span>{METRICS.temp_air.icone} {temp.valeur ?? "—"} {METRICS.temp_air.unite}</span>
-              {spark && <Sparkline points={spark.points} />}
-            </div>
-          )}
-          {autres.length > 0 && (
-            <div className="flex flex-wrap gap-x-3 text-xs text-muted">
-              {autres.map((m) => (
-                <span key={m.metrique} title={METRICS[m.metrique].label}>{METRICS[m.metrique].icone} {m.valeur ?? "—"} {METRICS[m.metrique].unite}</span>
-              ))}
-            </div>
-          )}
-        </>
-      )}
-
-      <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted">
-        <span>💧 {dernier === null ? "jamais arrosé" : dernier === 0 ? "arrosé aujourd'hui" : `arrosé il y a ${dernier} j`}</span>
-        {s.batterieBasse && <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-red-700" title={`Batterie ${s.batterie} %`}>🔋 faible</span>}
-        {s.perime && s.mesures.length > 0 && (
-          <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-amber-800" title={`Dernière mesure ${ilYa(Math.max(...s.mesures.map((m) => m.ts ?? 0)) || null)}`}>⏱ donnée ancienne</span>
-        )}
-      </div>
-      <form action={arroser} className="relative z-10">
-        <input type="hidden" name="plant_id" value={p.id} />
-        <button className="btn-secondary w-full py-1 text-xs">💧 J&apos;ai arrosé</button>
-      </form>
     </div>
   );
 }
 
-export default async function HomePage({ searchParams }: PageProps<"/">) {
-  const sp = await searchParams;
-  const filtre: Filtre = typeof sp.f === "string" && sp.f in FILTRES ? (sp.f as Filtre) : "tout";
-  const plants = listPlants();
+function dernierTexte(s: PlantStatus) {
+  const j = s.dernierArrosage ? ageJours(s.dernierArrosage) : null;
+  return j === null ? "jamais arrosé" : j === 0 ? "arrosé aujourd'hui" : `arrosé il y a ${j} j`;
+}
 
-  if (plants.length === 0) {
-    return (
-      <div className="mx-auto max-w-lg space-y-4 pt-16 text-center">
-        <div className="text-5xl">🌱</div>
-        <h1 className="text-2xl font-semibold">Votre potager est vide</h1>
-        <p className="text-sm text-muted">Créez une zone et un carré, puis ajoutez votre premier plant.</p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Link href="/zones" className="btn-secondary">📍 Créer une zone</Link>
-          <Link href="/plants/new" className="btn">➕ Nouveau plant</Link>
-        </div>
+function Ligne({ p, s, detail }: { p: PlantRow; s: PlantStatus; detail: string }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+      <Link href={`/plants/${p.id}`} className="min-w-0 flex-1 hover:underline">
+        <span className="font-medium">{p.nom}</span>
+        {p.variete && <span className="text-muted"> · {p.variete}</span>}
+        <div className="truncate text-xs text-muted">📍 {p.zone_nom ?? "Non affecté"} · 🟩 {p.carre_nom ?? "—"}</div>
+      </Link>
+      <div className="text-right text-xs">
+        <div className="font-medium text-amber-700 dark:text-amber-400">{detail}</div>
+        <div className="text-muted">💧 {dernierTexte(s)}</div>
       </div>
-    );
-  }
+      <form action={arroser}>
+        <input type="hidden" name="plant_id" value={p.id} />
+        <button className="btn-secondary px-2 py-1 text-xs">💧 J&apos;ai arrosé</button>
+      </form>
+    </li>
+  );
+}
 
-  const items: Item[] = plants.map((p) => {
-    const s = plantStatus(p);
-    return { p, s, surveiller: s.pire === "bas" || s.pire === "haut" || s.batterieBasse || (s.perime && s.mesures.length > 0) };
-  });
-  const counts: Record<Filtre, number> = {
-    tout: items.length,
-    surveiller: items.filter((i) => i.surveiller).length,
-    arroser: items.filter((i) => i.s.aArroser).length,
-  };
-  const rappels = items
-    .flatMap(({ p, s }) => rappelsDuPlant(p, s))
-    .sort((a, b) => b.urgence - a.urgence || a.nom.localeCompare(b.nom));
-  const shown = items.filter((i) => (filtre === "surveiller" ? i.surveiller : filtre === "arroser" ? i.s.aArroser : true));
+export default function SynthesePage() {
+  const items: Item[] = listPlants()
+    .filter((p) => p.statut !== "termine")
+    .map((p) => ({ p, s: plantStatus(p) }));
 
-  // Regroupement Zone > Carré
-  const groups = new Map<string, Map<string, Item[]>>();
-  for (const it of shown) {
-    const z = it.p.zone_nom ?? "Non affectés";
-    const c = it.p.carre_nom ?? "—";
-    if (!groups.has(z)) groups.set(z, new Map());
-    const cm = groups.get(z)!;
-    if (!cm.has(c)) cm.set(c, []);
-    cm.get(c)!.push(it);
+  // 1) Sol trop sec selon le capteur, les plus secs d'abord (écart relatif au seuil minimum)
+  const secs = items
+    .filter((i) => i.s.aArroser)
+    .map((i) => {
+      const sol = i.s.mesures.find((m) => m.metrique === "hum_sol");
+      return { ...i, sol, manque: sol?.valeur != null && i.p.hum_sol_min != null ? i.p.hum_sol_min - sol.valeur : 0 };
+    })
+    .sort((a, b) => b.manque - a.manque);
+
+  // 2) Pas de mesure d'humidité du sol : on se fie à la date du dernier arrosage noté
+  const sansCapteur = items
+    .filter((i) => !i.s.mesures.some((m) => m.metrique === "hum_sol"))
+    .map((i) => ({ ...i, j: i.s.dernierArrosage ? ageJours(i.s.dernierArrosage) : null }))
+    .filter((i) => i.j === null || i.j >= SANS_CAPTEUR_JOURS)
+    .sort((a, b) => (b.j ?? 9999) - (a.j ?? 9999));
+
+  const surveiller = items.filter(({ s }) => s.pire === "bas" || s.pire === "haut" || s.batterieBasse).length;
+  const recoltes = items.flatMap(({ p, s }) => rappelsDuPlant(p, s)).filter((r) => r.type === "recolte" || r.type === "recolte_retard").length;
+
+  const previsions = listPrevisions();
+  const fuseau = getIrrigationSettings().fuseau;
+
+  // Résumé par zone
+  const zones = new Map<string, { total: number; secs: number; autres: number }>();
+  for (const { p, s } of items) {
+    const z = p.zone_nom ?? "Non affectés";
+    const e = zones.get(z) ?? { total: 0, secs: 0, autres: 0 };
+    e.total++;
+    if (s.aArroser) e.secs++;
+    else if (!s.mesures.some((m) => m.metrique === "hum_sol") && (!s.dernierArrosage || (ageJours(s.dernierArrosage) ?? 0) >= SANS_CAPTEUR_JOURS)) e.autres++;
+    zones.set(z, e);
   }
 
   return (
     <div className="space-y-6">
       <AutoRefresh seconds={30} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">🌱 Plants</h1>
-        <div className="flex flex-wrap gap-2">
-          {(Object.keys(FILTRES) as Filtre[]).map((k) => (
-            <Link
-              key={k}
-              href={k === "tout" ? "/" : `/?f=${k}`}
-              className={`rounded-full border px-3 py-1 text-sm ${filtre === k ? "border-green-700 bg-green-700 text-white" : "border-border bg-card hover:bg-black/5 dark:hover:bg-white/5"}`}
-            >
-              {FILTRES[k]} <span className="opacity-70">{counts[k]}</span>
-            </Link>
-          ))}
-        </div>
+      <h1 className="text-2xl font-semibold">📊 Synthèse</h1>
+
+      <ZonesIrrigation />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Kpi icone="🌱" valeur={items.length} label="plants suivis" />
+        <Kpi icone="💧" valeur={secs.length} label="sol trop sec (capteur)" alerte />
+        <Kpi icone="🚿" valeur={sansCapteur.length} label={`sans capteur, arrosage ≥ ${SANS_CAPTEUR_JOURS} j`} alerte />
+        <Kpi icone="⚠️" valeur={surveiller} label="à surveiller" alerte />
+        <Kpi icone="🧺" valeur={recoltes} label="récoltes proches" />
       </div>
 
-      {filtre === "tout" && rappels.length > 0 && (
+      {previsions.length > 0 && (
         <section className="card space-y-2">
-          <h2 className="font-semibold">📋 À faire <span className="font-normal text-muted">· {rappels.length}</span></h2>
+          <h2 className="font-semibold">💦 Prochaines irrigations <Link href="/irrigation" className="ml-2 text-sm font-normal hover:underline">Voir l&apos;irrigation →</Link></h2>
           <ul className="divide-y divide-border text-sm">
-            {rappels.map((r, i) => (
-              <li key={`${r.plant_id}-${r.type}-${i}`}>
-                <Link href={`/plants/${r.plant_id}`} className="flex flex-wrap items-center gap-x-2 py-1.5 hover:underline">
-                  <span>{rappelIcone(r.type)}</span>
-                  <span className="font-medium">{r.nom}</span>
-                  <span className="text-muted">· {r.message}</span>
-                </Link>
+            {previsions.map((p) => (
+              <li key={p.canalId} className="flex flex-wrap items-baseline gap-x-3 py-2">
+                <span className="w-44 shrink-0 font-medium">🚿 {p.nom}</span>
+                <span className={`w-36 shrink-0 ${p.type === "en_cours" ? "font-semibold text-blue-700 dark:text-blue-300" : p.type === "bloque" ? "text-amber-700 dark:text-amber-400" : ""}`}>
+                  {p.quand !== null ? libelleQuand(p.quand, fuseau) : "—"}
+                </span>
+                <span className="min-w-0 flex-1 text-muted">{p.texte}</span>
               </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted">L&apos;irrigation est déclenchée par les capteurs (pas par un calendrier) : les dates sont des estimations qui évoluent avec l&apos;humidité, la météo et les plages horaires.</p>
+        </section>
+      )}
+
+      <section className="card space-y-2">
+        <h2 className="font-semibold">💧 À arroser <span className="font-normal text-muted">· {secs.length}</span></h2>
+        {secs.length === 0 ? (
+          <p className="text-sm text-muted">Aucun plant n&apos;a soif d&apos;après les capteurs 🎉</p>
+        ) : (
+          <ul className="divide-y divide-border text-sm">
+            {secs.map(({ p, s, sol }) => (
+              <Ligne
+                key={p.id}
+                p={p}
+                s={s}
+                detail={`${METRICS.hum_sol.icone} ${sol?.valeur ?? "—"} ${METRICS.hum_sol.unite}${p.hum_sol_min != null ? ` (min ${p.hum_sol_min})` : ""}`}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {sansCapteur.length > 0 && (
+        <section className="card space-y-2">
+          <h2 className="font-semibold">🚿 Sans capteur — arrosage à vérifier <span className="font-normal text-muted">· {sansCapteur.length}</span></h2>
+          <p className="text-xs text-muted">Plants sans mesure d&apos;humidité du sol, pas arrosés depuis {SANS_CAPTEUR_JOURS} jours ou plus.</p>
+          <ul className="divide-y divide-border text-sm">
+            {sansCapteur.map(({ p, s, j }) => (
+              <Ligne key={p.id} p={p} s={s} detail={j === null ? "jamais arrosé" : `${j} jours sans eau`} />
             ))}
           </ul>
         </section>
       )}
 
-      {shown.length === 0 && (
-        <p className="card text-sm text-muted">
-          {filtre === "arroser" ? "Aucun plant n'a soif pour l'instant 🎉" : "Rien à surveiller pour l'instant 🎉"}
-        </p>
-      )}
-
-      {[...groups].map(([zone, carres]) => (
-        <section key={zone} className="space-y-4">
-          <h2 className="border-b border-border pb-1 text-lg font-semibold">📍 {zone}</h2>
-          {[...carres].map(([carre, its]) => {
-            const alertes = its.filter((i) => i.surveiller).length;
-            return (
-              <div key={carre} className="space-y-2">
-                <h3 className="text-sm font-medium text-muted">
-                  🟩 {carre} · {its.length} plant(s)
-                  {alertes > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{alertes} à surveiller</span>}
-                </h3>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-x-6 gap-y-12 pl-6 pt-8">
-                  {its.map(({ p, s }) => <Vignette key={p.id} p={p} s={s} />)}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      ))}
+      <section className="card space-y-2">
+        <h2 className="font-semibold">📍 Par zone</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted">
+              <tr><th className="py-1 pr-4 font-medium">Zone</th><th className="pr-4 font-medium">Plants</th><th className="pr-4 font-medium">Sol sec</th><th className="font-medium">Arrosage à vérifier</th></tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {[...zones].map(([nom, z]) => (
+                <tr key={nom}>
+                  <td className="py-1.5 pr-4">{nom}</td>
+                  <td className="pr-4">{z.total}</td>
+                  <td className={`pr-4 ${z.secs ? "font-semibold text-amber-700 dark:text-amber-400" : "text-muted"}`}>{z.secs}</td>
+                  <td className={z.autres ? "font-semibold text-amber-700 dark:text-amber-400" : "text-muted"}>{z.autres}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

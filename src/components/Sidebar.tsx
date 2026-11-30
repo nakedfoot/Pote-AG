@@ -9,8 +9,8 @@ type Item = { href: string; label: string; icon: string; highlight?: boolean };
 
 const MAIN: Item[] = [
   { href: "/plants/new", label: "Nouveau plant", icon: "➕", highlight: true },
-  { href: "/synthese", label: "Synthèse", icon: "📊" },
-  { href: "/", label: "Plants", icon: "🌱" },
+  { href: "/", label: "Synthèse", icon: "📊" },
+  { href: "/plants", label: "Plants", icon: "🌱" },
   { href: "/vue-potager", label: "Vue potager", icon: "🗺️" },
   { href: "/zones", label: "Zones", icon: "📍" },
   { href: "/carres", label: "Carrés", icon: "🟩" },
@@ -52,7 +52,7 @@ export default function Sidebar({ user, logoutAction }: { user: { nom: string; r
   // Replié par défaut ; déplié d'office quand on est sur une page de paramètres, sauf choix contraire de l'utilisateur.
   const [manual, setManual] = useState<boolean | null>(null);
   const settingsOpen = manual ?? pathname.startsWith("/settings");
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : href === "/plants" ? pathname.startsWith("/plants") && pathname !== "/plants/new" : pathname.startsWith(href));
   return (
     <>
     <header className="sticky top-0 z-40 flex items-center justify-between border-b border-border bg-card px-4 py-2 md:hidden">
