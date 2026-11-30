@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { MOIS_INITIALES, MOIS_NOMS } from "@/lib/botanique";
-import { ACTIONS, type ActionKey, type Ligne, type Plage } from "@/lib/calendrier-shared";
+import { ACTIONS, ACTION_KEYS, type ActionKey, type Ligne, type Plage } from "@/lib/calendrier-shared";
 
 type Act = (f: FormData) => Promise<void>;
 type Props = {
@@ -21,13 +21,24 @@ const JOUR = 86400000;
 const ts = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
 const LANE = 18;
 
-function Geometrie(annee: number) {
-  const debut = Date.UTC(annee, 0, 1);
-  const total = (Date.UTC(annee + 1, 0, 1) - debut) / JOUR;
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Fenêtre affichée : l'année entière, ou un seul mois (1-12) découpé en jours. */
+function Geometrie(annee: number, moisZoom: number | null) {
+  const m0 = moisZoom ? moisZoom - 1 : 0;
+  const debut = Date.UTC(annee, m0, 1);
+  const total = (moisZoom ? Date.UTC(annee, m0 + 1, 1) - debut : Date.UTC(annee + 1, 0, 1) - debut) / JOUR;
   const gauche = (d: string) => Math.max(0, Math.min(100, ((ts(d) - debut) / JOUR / total) * 100));
   const droite = (d: string) => Math.max(0, Math.min(100, (((ts(d) - debut) / JOUR + 1) / total) * 100));
-  const mois = MOIS_NOMS.map((_, i) => (Date.UTC(annee, i + 1, 1) - Date.UTC(annee, i, 1)) / JOUR);
-  return { gauche, droite, mois, total };
+  /** Colonnes de l'en-tête : 12 mois, ou les jours du mois */
+  const colonnes = moisZoom
+    ? Array.from({ length: total }, (_, i) => ({ poids: 1, label: String(i + 1) }))
+    : MOIS_NOMS.map((n, i) => ({ poids: (Date.UTC(annee, i + 1, 1) - Date.UTC(annee, i, 1)) / JOUR, label: n.slice(0, 4) + (n.length > 4 ? "." : "") }));
+  const debutIso = `${annee}-${pad(m0 + 1)}-01`;
+  const finIso = moisZoom ? `${annee}-${pad(moisZoom)}-${pad(total)}` : `${annee}-12-31`;
+  const visible = (p: Plage) => p.fin >= debutIso && p.debut <= finIso;
+  const contient = (d: string) => d >= debutIso && d <= finIso;
+  return { gauche, droite, colonnes, total, visible, contient };
 }
 
 const fr = (d: string) => new Date(ts(d)).toLocaleDateString("fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -143,18 +154,33 @@ function Editeur({ annee, edition, onChange, onClose, saveAction, resetAction, d
 }
 
 export default function CalendrierGlobal({ annee, aujourdhui, plants, projets, saveAction, resetAction, addProjetAction, deleteProjetAction }: Props) {
-  const g = Geometrie(annee);
   const [edition, setEdition] = useState<Edition | null>(null);
-  const auj = aujourdhui.slice(0, 4) === String(annee) ? g.gauche(aujourdhui) : null;
+  const [masquees, setMasquees] = useState<ActionKey[]>([]); // actions décochées dans le filtre
+  const [moisZoom, setMoisZoom] = useState<number | null>(null);
+  const g = Geometrie(annee, moisZoom);
+  const auj = g.contient(aujourdhui) ? g.gauche(aujourdhui) : null;
+  const filtre = masquees.length > 0 || moisZoom !== null;
+  const basculer = (k: ActionKey) => setMasquees((m) => (m.includes(k) ? m.filter((x) => x !== k) : [...m, k]));
 
-  // Mois « cumulés » en pourcentage pour tracer les séparateurs
-  const seps = g.mois.map((_, i) => (g.mois.slice(0, i).reduce((a, b) => a + b, 0) / g.total) * 100);
+  // Séparateurs verticaux (un par colonne de l'en-tête), en pourcentage
+  const poidsTotal = g.colonnes.reduce((a, c) => a + c.poids, 0);
+  const seps = g.colonnes.map((_, i) => (g.colonnes.slice(0, i).reduce((a, c) => a + c.poids, 0) / poidsTotal) * 100);
+
+  /** Périodes et date réelle d'une action visibles dans la fenêtre affichée. */
+  const contenu = (l: Ligne, k: ActionKey) => {
+    const v = l.voies[k]!;
+    return { manuel: v.manuel !== null, plages: (v.manuel ?? v.defaut).filter(g.visible), reel: v.reel && g.contient(v.reel) ? v.reel : null };
+  };
+  const voiesDe = (l: Ligne) =>
+    l.actions.filter((k) => {
+      if (masquees.includes(k)) return false;
+      const c = contenu(l, k);
+      return c.plages.length > 0 || c.reel;
+    });
 
   const rendreLigne = (l: Ligne) => {
-    const voies = l.actions.filter((k) => {
-      const v = l.voies[k]!;
-      return (v.manuel ?? v.defaut).length > 0 || v.reel;
-    });
+    const voies = voiesDe(l);
+    if (filtre && voies.length === 0) return null;
     const nb = Math.max(1, voies.length);
     return (
       <div key={`${l.kind}-${l.id}`} className="contents">
@@ -183,9 +209,7 @@ export default function CalendrierGlobal({ annee, aujourdhui, plants, projets, s
           ))}
           {voies.length === 0 && <span className="absolute inset-0 flex items-center pl-2 text-xs text-muted">Aucune date — ✎ pour en ajouter</span>}
           {voies.map((k, idx) => {
-            const v = l.voies[k]!;
-            const manuel = v.manuel !== null;
-            const plages = v.manuel ?? v.defaut;
+            const { manuel, plages, reel } = contenu(l, k);
             return (
               <div key={k} className="absolute inset-x-0" style={{ top: 4 + idx * LANE, height: LANE - 2 }}>
                 {plages.map((p, i) => (
@@ -198,11 +222,11 @@ export default function CalendrierGlobal({ annee, aujourdhui, plants, projets, s
                     style={{ left: `${g.gauche(p.debut)}%`, width: `${Math.max(0.4, g.droite(p.fin) - g.gauche(p.debut))}%` }}
                   />
                 ))}
-                {v.reel && (
+                {reel && (
                   <span
-                    title={`${ACTIONS[k].label} (date de la fiche) : ${fr(v.reel)}`}
+                    title={`${ACTIONS[k].label} (date de la fiche) : ${fr(reel)}`}
                     className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rotate-45 border-2 border-white bg-black/70 dark:border-black dark:bg-white"
-                    style={{ left: `${g.gauche(v.reel)}%` }}
+                    style={{ left: `${g.gauche(reel)}%` }}
                   />
                 )}
               </div>
@@ -219,10 +243,51 @@ export default function CalendrierGlobal({ annee, aujourdhui, plants, projets, s
 
   return (
     <div className="space-y-4">
+      <div className="card space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Actions</span>
+          {ACTION_KEYS.map((k) => {
+            const on = !masquees.includes(k);
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={on}
+                onClick={() => basculer(k)}
+                className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${on ? "border-transparent bg-black/10 dark:bg-white/15" : "border-border text-muted line-through"}`}
+              >
+                <span className={`inline-block h-2.5 w-2.5 rounded-full ${ACTIONS[k].couleur} ${on ? "" : "opacity-30"}`} />
+                {ACTIONS[k].label}
+              </button>
+            );
+          })}
+          {masquees.length > 0 && <button type="button" onClick={() => setMasquees([])} className="text-xs underline">Tout afficher</button>}
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-muted">Zoom</span>
+          <button
+            type="button"
+            aria-pressed={moisZoom === null}
+            onClick={() => setMoisZoom(null)}
+            className={`rounded-lg px-3 py-1 text-sm ${moisZoom === null ? "bg-green-700 text-white" : "bg-black/5 hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10"}`}
+          >
+            Année
+          </button>
+          {MOIS_NOMS.map((n, i) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={moisZoom === i + 1}
+              onClick={() => setMoisZoom(i + 1)}
+              className={`rounded-lg px-2.5 py-1 text-sm capitalize ${moisZoom === i + 1 ? "bg-green-700 text-white" : "bg-black/5 hover:bg-black/10 dark:bg-white/5 dark:hover:bg-white/10"}`}
+            >
+              {n.slice(0, 4)}{n.length > 4 ? "." : ""}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-        {Object.values(ACTIONS).map((a) => (
-          <span key={a.label} className="flex items-center gap-1"><span className={`inline-block h-3 w-4 rounded-sm ${a.couleur}`} />{a.label}</span>
-        ))}
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-4 rounded-sm bg-gray-500" />plein : saisi à la main</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-4 rounded-sm bg-gray-500 opacity-60" />pâle : mois de la fiche</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-2.5 rotate-45 border-2 border-white bg-black/70 dark:border-black dark:bg-white" />date réelle du plant</span>
@@ -232,10 +297,18 @@ export default function CalendrierGlobal({ annee, aujourdhui, plants, projets, s
         <div className="relative grid min-w-[56rem] grid-cols-[13rem_1fr]">
           <div className="sticky left-0 z-10 bg-card" />
           <div className="flex text-xs text-muted">
-            {g.mois.map((j, i) => (
-              <span key={i} className="border-l border-border/60 py-1 text-center capitalize" style={{ flex: j }} title={MOIS_NOMS[i]}>
-                {MOIS_NOMS[i].slice(0, 4)}{MOIS_NOMS[i].length > 4 ? "." : ""}
-              </span>
+            {g.colonnes.map((c, i) => (
+              <button
+                key={i}
+                type="button"
+                disabled={moisZoom !== null}
+                onClick={() => setMoisZoom(i + 1)}
+                title={moisZoom ? undefined : `Zoom sur ${MOIS_NOMS[i]}`}
+                className={`border-l border-border/60 py-1 text-center ${moisZoom ? "" : "capitalize hover:bg-black/5 dark:hover:bg-white/10"}`}
+                style={{ flex: c.poids }}
+              >
+                {c.label}
+              </button>
             ))}
           </div>
           {titre("Au jardin")}
@@ -251,6 +324,55 @@ export default function CalendrierGlobal({ annee, aujourdhui, plants, projets, s
           )}
         </div>
       </div>
+
+      {moisZoom !== null && (
+        <section className="card space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold capitalize">À faire en {MOIS_NOMS[moisZoom - 1]} {annee}</h2>
+            <div className="flex gap-1 text-sm">
+              <button type="button" disabled={moisZoom === 1} onClick={() => setMoisZoom(moisZoom - 1)} className="rounded-lg px-3 py-1 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10">‹ Mois précédent</button>
+              <button type="button" disabled={moisZoom === 12} onClick={() => setMoisZoom(moisZoom + 1)} className="rounded-lg px-3 py-1 hover:bg-black/5 disabled:opacity-30 dark:hover:bg-white/10">Mois suivant ›</button>
+            </div>
+          </div>
+          {(() => {
+            const tout = [...plants, ...projets];
+            const groupes = ACTION_KEYS.filter((k) => !masquees.includes(k))
+              .map((k) => ({
+                k,
+                items: tout.flatMap((l) => {
+                  if (!l.actions.includes(k)) return [];
+                  const c = contenu(l, k);
+                  const textes = [...c.plages.map((p) => plageFr(p)), ...(c.reel ? [`${fr(c.reel)} (date du plant)`] : [])];
+                  return textes.length ? [{ l, texte: textes.join(", "), manuel: c.manuel }] : [];
+                }),
+              }))
+              .filter((x) => x.items.length > 0);
+            if (groupes.length === 0) return <p className="text-sm text-muted">Aucune action ce mois-ci avec les filtres choisis.</p>;
+            return (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {groupes.map(({ k, items }) => (
+                  <div key={k} className="rounded-lg border border-border p-2">
+                    <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+                      <span className={`inline-block h-3 w-3 rounded-sm ${ACTIONS[k].couleur}`} />
+                      {ACTIONS[k].icone} {ACTIONS[k].label} <span className="font-normal text-muted">({items.length})</span>
+                    </h3>
+                    <ul className="space-y-1 text-sm">
+                      {items.map(({ l, texte, manuel }) => (
+                        <li key={`${l.kind}-${l.id}`} className="flex items-baseline justify-between gap-2">
+                          <button type="button" onClick={() => setEdition({ ligne: l, action: k })} className="truncate text-left hover:underline">
+                            {l.nom}{l.kind === "projet" && <span className="text-xs text-muted"> · à envisager</span>}
+                          </button>
+                          <span className={`shrink-0 text-xs ${manuel ? "font-medium" : "text-muted"}`}>{texte}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </section>
+      )}
 
       {edition && (
         <Editeur
