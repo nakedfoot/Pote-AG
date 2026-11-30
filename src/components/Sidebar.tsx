@@ -10,6 +10,7 @@ const MAIN: Item[] = [
   { href: "/plants/new", label: "Nouveau plant", icon: "➕", highlight: true },
   { href: "/", label: "Synthèse", icon: "📊" },
   { href: "/plants", label: "Plants", icon: "🌱" },
+  { href: "/calendrier", label: "Calendrier", icon: "🗓️" },
   { href: "/vue-potager", label: "Vue potager", icon: "🗺️" },
   { href: "/zones", label: "Zones", icon: "📍" },
   { href: "/carres", label: "Carrés", icon: "🟩" },

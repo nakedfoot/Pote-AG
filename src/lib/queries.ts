@@ -21,7 +21,7 @@ export type Plant = {
   ec_min: number | null; ec_max: number | null;
   lux_min: number | null; lux_max: number | null;
   nom_scientifique: string | null;
-  mois_plantation: string | null; mois_floraison: string | null; mois_fructification: string | null;
+  mois_semis: string | null; mois_plantation: string | null; mois_floraison: string | null; mois_fructification: string | null;
   mois_recolte: string | null; mois_taille: string | null; mois_dormance: string | null;
   cycle: string | null; exposition: string | null; arrosage: string | null; rusticite: string | null;
   ph_min: number | null; ph_max: number | null; hauteur_cm: number | null; espacement_cm: number | null;

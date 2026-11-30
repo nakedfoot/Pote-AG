@@ -1,6 +1,7 @@
 import { MOIS_INITIALES, MOIS_NOMS, PERIODE_KEYS, PERIODES, PROVIDERS, parseMois, type PeriodeKey, type ProviderId } from "@/lib/botanique";
 
 const COULEUR: Record<PeriodeKey, string> = {
+  semis: "bg-lime-600 text-white",
   plantation: "bg-green-600 text-white",
   floraison: "bg-pink-500 text-white",
   fructification: "bg-red-500 text-white",

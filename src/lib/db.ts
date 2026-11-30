@@ -185,6 +185,28 @@ const MIGRATIONS: string[] = [
   `,
   // v14 : photo de profil (avatar) de l'utilisateur, chemin /uploads/…
   `ALTER TABLE users ADD COLUMN avatar TEXT;`,
+  // v15 : calendrier global — mois de semis sur la fiche, plants envisagés (pas encore au jardin) et dates saisies à la main
+  `
+  ALTER TABLE plant ADD COLUMN mois_semis TEXT;
+  CREATE TABLE projet_plant (
+    id INTEGER PRIMARY KEY,
+    nom TEXT NOT NULL,
+    notes TEXT,
+    mois_semis TEXT,
+    mois_plantation TEXT,
+    mois_recolte TEXT
+  );
+  CREATE TABLE cal_entree (
+    id INTEGER PRIMARY KEY,
+    plant_id INTEGER REFERENCES plant(id) ON DELETE CASCADE,
+    projet_id INTEGER REFERENCES projet_plant(id) ON DELETE CASCADE,
+    action TEXT NOT NULL,
+    debut TEXT NOT NULL,
+    fin TEXT NOT NULL
+  );
+  CREATE INDEX idx_cal_entree_plant ON cal_entree(plant_id);
+  CREATE INDEX idx_cal_entree_projet ON cal_entree(projet_id);
+  `,
 ];
 
 const g = globalThis as unknown as { __db?: DatabaseSync };

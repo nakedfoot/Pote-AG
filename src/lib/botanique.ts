@@ -15,6 +15,7 @@ export const DEFAULT_ORDER: ProviderId[] = ["openplantbook", "trefle", "inatural
 
 // ---------- Calendrier ----------
 export const PERIODES = {
+  semis: { label: "Semis", icone: "🌰", col: "mois_semis" },
   plantation: { label: "Plantation", icone: "🌱", col: "mois_plantation" },
   floraison: { label: "Floraison", icone: "🌸", col: "mois_floraison" },
   fructification: { label: "Fructification", icone: "🍅", col: "mois_fructification" },
