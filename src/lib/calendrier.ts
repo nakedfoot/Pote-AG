@@ -36,7 +36,9 @@ export function lignesCalendrier(annee: number): { plants: Ligne[]; projets: Lig
   };
   const dansAnnee = (d: string | null) => (d && d.slice(0, 4) === String(annee) ? d.slice(0, 10) : null);
 
-  const plants = listPlants().map<Ligne>((p) => {
+  const tous = listPlants();
+  const aunCarre = new Set(tous.filter((p) => p.carre_id !== null).map((p) => p.id));
+  const lignes = tous.map<Ligne>((p) => {
     // Le calendrier indique quand agir : seules les dates à venir (récolte prévue) sont repérées,
     // pas le semis ni la plantation déjà effectués.
     const reels: Partial<Record<ActionKey, string | null>> = {
@@ -57,6 +59,10 @@ export function lignesCalendrier(annee: number): { plants: Ligne[]; projets: Lig
     };
   });
 
+  // Un plant sans zone/carré n'est pas encore au jardin : il rejoint les plants à envisager.
+  const plants = lignes.filter((l) => aunCarre.has(l.id));
+  const sansCarre = lignes.filter((l) => !aunCarre.has(l.id));
+
   const projets = listProjets().map<Ligne>((p) => ({
     kind: "projet",
     id: p.id,
@@ -71,5 +77,5 @@ export function lignesCalendrier(annee: number): { plants: Ligne[]; projets: Lig
     ),
   }));
 
-  return { plants, projets };
+  return { plants, projets: [...sansCarre, ...projets] };
 }
