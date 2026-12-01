@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { arroser } from "@/app/actions/garden";
 import AutoRefresh from "@/components/AutoRefresh";
+import ProchainesActions from "@/components/ProchainesActions";
 import ZonesIrrigation from "@/components/ZonesIrrigation";
 import { libelleQuand } from "@/lib/irrigation";
 import { listPrevisions } from "@/lib/irrigation-service";
@@ -105,6 +106,8 @@ export default function SynthesePage() {
       </div>
 
       <ZonesIrrigation />
+
+      <ProchainesActions />
 
       {previsions.length > 0 && (
         <section className="card space-y-2">

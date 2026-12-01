@@ -82,6 +82,14 @@ function Vignette({ z }: { z: ZoneIrrigation }) {
         {c.secondesRestantes !== null && ` · ${Math.floor(c.secondesRestantes / 60)} min ${String(c.secondesRestantes % 60).padStart(2, "0")} s`}
       </p>
 
+      {/* Détails repliables : capteurs, valeurs de déclenchement, réglage */}
+      <details className="group mt-auto">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <span aria-hidden className="inline-block transition-transform group-open:rotate-90">▶</span>
+          <span className="group-open:hidden">Afficher les détails</span>
+          <span className="hidden group-open:inline">Masquer les détails</span>
+        </summary>
+        <div className="mt-3 flex flex-col gap-3">
       {/* Capteurs */}
       <section>
         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">📡 Capteurs <span className="font-normal normal-case">· {z.capteurs.length}</span></h4>
@@ -95,7 +103,7 @@ function Vignette({ z }: { z: ZoneIrrigation }) {
       </section>
 
       {/* Seuils du plant de référence */}
-      <section className="mt-auto rounded-lg border border-dashed border-border p-3">
+      <section className="rounded-lg border border-dashed border-border p-3">
         <h4 className="text-xs font-semibold uppercase tracking-wide text-muted">🚦 Valeurs de déclenchement</h4>
         {ref ? (
           <Link href={`/plants/${ref.id}`} className="mt-0.5 block truncate text-xs hover:underline" title="Plant dont le seuil d'humidité est le plus exigeant : il déclenche l'arrosage en premier">
@@ -116,6 +124,8 @@ function Vignette({ z }: { z: ZoneIrrigation }) {
       </section>
 
       <Link href="/irrigation" className="text-xs text-muted hover:underline">Régler ce canal →</Link>
+        </div>
+      </details>
     </article>
   );
 }

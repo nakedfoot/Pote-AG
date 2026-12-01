@@ -143,7 +143,7 @@ function Editeur({ annee, edition, onChange, onClose, saveAction, resetAction, d
         )}
         {ligne.kind === "plant" && <Link href={`/plants/${ligne.id}/edit`} className="btn-secondary">Modifier les mois de la fiche</Link>}
         {ligne.kind === "projet" && (
-          <form action={deleteProjetAction}>
+          <form action={async (f: FormData) => { await deleteProjetAction(f); onClose(); }}>
             <input type="hidden" name="id" value={ligne.id} />
             <button className="btn-danger">Supprimer ce plant envisagé</button>
           </form>

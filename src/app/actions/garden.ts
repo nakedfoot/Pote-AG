@@ -184,7 +184,8 @@ export async function deletePlant(formData: FormData) {
   run("DELETE FROM plant WHERE id = ?", id);
   deleteUpload(photo);
   removePlantNow(id);
-  redirect("/");
+  revalidatePath("/", "layout"); // listes, synthèse, calendrier… : plus de plant supprimé en cache
+  redirect("/plants");
 }
 
 /** Duplique un plant : toutes ses données, sa photo (copiée) et ses capteurs Zigbee ; journal vide. */
