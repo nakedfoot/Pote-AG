@@ -24,6 +24,8 @@ export type ZoneIrrigation = {
   reference: PlantRow | null;
   capteurs: CapteurZone[];
   seuils: SeuilZone[];
+  /** Plage d'humidité du sol acceptée par tous les plants du canal : mini le plus haut, maxi le plus bas (repli : seuil/cible du canal). */
+  plageSol: { min: number; max: number };
 };
 
 export { BATTERIE_BASSE };
@@ -39,8 +41,15 @@ export function listZonesIrrigation(): ZoneIrrigation[] {
         .filter((p) => p.hum_sol_min !== null)
         .sort((a, b) => (b.hum_sol_min ?? 0) - (a.hum_sol_min ?? 0) || a.nom.localeCompare(b.nom))[0] ?? null;
 
+    const minsPlants = duCanal.map((p) => p.hum_sol_min).filter((v): v is number => v !== null);
+    const maxsPlants = duCanal.map((p) => p.hum_sol_max).filter((v): v is number => v !== null);
+    const plageSol = {
+      min: minsPlants.length ? Math.max(...minsPlants) : canal.config.seuil,
+      max: maxsPlants.length ? Math.min(...maxsPlants) : canal.config.cible,
+    };
+
     const bornes = (m: MetricKey) => {
-      if (m === "hum_sol") return { min: canal.config.seuil, max: canal.config.cible };
+      if (m === "hum_sol") return plageSol;
       return {
         min: (reference?.[METRICS[m].min as keyof PlantRow] as number | null) ?? null,
         max: (reference?.[METRICS[m].max as keyof PlantRow] as number | null) ?? null,
@@ -82,6 +91,6 @@ export function listZonesIrrigation(): ZoneIrrigation[] {
       else if (m === "temp_air") seuils.push({ metrique: m, min: canal.config.temp_min, max: b.max, note: `pas d'arrosage sous ${canal.config.temp_min} °C` });
       else if ((b.min !== null || b.max !== null) && capteurs.some((c) => c.metrique === m)) seuils.push({ metrique: m, ...b });
     }
-    return { canal, plants: duCanal, reference, capteurs, seuils };
+    return { canal, plants: duCanal, reference, capteurs, seuils, plageSol };
   });
 }

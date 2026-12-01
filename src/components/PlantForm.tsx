@@ -100,7 +100,7 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
     setIds((x) => ({ ...x, ...c.ids }));
     setVerifie(new Date().toISOString());
     if (!photo && !preview && typeof c.fiche.photo === "string" && c.fiche.photo) setPhoto(c.fiche.photo);
-    if (!nom && typeof c.fiche.nom_commun === "string" && c.fiche.nom_commun) setNom(majuscule(c.fiche.nom_commun));
+    if (!nom && typeof c.fiche.nom_commun === "string" && c.fiche.nom_commun && c.fiche.nom_commun.trim().toLowerCase() !== c.sci.trim().toLowerCase()) setNom(majuscule(c.fiche.nom_commun));
     if (c.opbData && !opbPid && c.ids.openplantbook) {
       setOpbPid(c.ids.openplantbook);
       setOpbData(JSON.stringify(c.opbData));
@@ -131,6 +131,7 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
 
   function choisir(s: Suggestion) {
     const base = { ...vals, nom_scientifique: s.sci };
+    if (!nom && s.nom && s.nom.trim().toLowerCase() !== s.sci.trim().toLowerCase()) setNom(majuscule(s.nom));
     setVals(base);
     setIds((x) => ({ ...x, ...s.ids }));
     void interroger({ sci: s.sci, ids: JSON.stringify({ ...ids, ...s.ids }) }, base);
@@ -176,7 +177,7 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
             <div className="flex items-center gap-3">
               {photo && <img src={photo} alt="" className="h-12 w-12 rounded-lg object-cover" />}
               <span>
-                🌿 Espèce : <em className="font-medium">{vals.nom_scientifique}</em>
+                🌿 Espèce : <span className="font-medium">{nom.trim() || vals.nom_scientifique}</span>
                 {Object.keys(ids).length > 0 && (
                   <span className="text-xs"> · fiches : {(Object.keys(ids) as ProviderId[]).map((p) => PROVIDERS[p]).join(", ")}</span>
                 )}
@@ -394,7 +395,7 @@ function PlantSearch({ onPick, busy }: { onPick: (s: Suggestion) => void; busy: 
               >
                 {r.photo ? <img src={r.photo} alt="" className="h-8 w-8 rounded object-cover" /> : <span className="h-8 w-8" />}
                 <span className="flex-1">{majuscule(r.nom)}</span>
-                <em className="text-xs text-muted">{r.sci}</em>
+                {r.nom.trim().toLowerCase() !== r.sci.trim().toLowerCase() && <em className="text-xs text-muted">{r.sci}</em>}
               </button>
             </li>
           ))}

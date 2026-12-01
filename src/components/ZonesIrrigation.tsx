@@ -44,7 +44,9 @@ function Vignette({ z }: { z: ZoneIrrigation }) {
   const { canal: c, reference: ref } = z;
   const e = ETATS[c.etat];
   const sol = z.capteurs.filter((x) => x.metrique === "hum_sol");
-  const secs = sol.filter((x) => x.valeur !== null && x.valeur < c.config.seuil).length;
+  const { min: pMin, max: pMax } = z.plageSol;
+  const horsPlage = (v: number | null) => v !== null && (v < pMin || v > pMax);
+  const secs = sol.filter((x) => x.valeur !== null && x.valeur < pMin).length;
   const autres = z.capteurs.filter((x) => x.metrique !== "hum_sol");
   return (
     <article className="card relative flex flex-col gap-3 overflow-hidden pt-5 transition hover:shadow-md">
@@ -65,16 +67,17 @@ function Vignette({ z }: { z: ZoneIrrigation }) {
       <div className="rounded-lg bg-black/[0.03] p-3 dark:bg-white/5">
         <div className="flex items-baseline justify-between">
           <span className="text-xs text-muted" title="Valeur du capteur le plus sec">{METRICS.hum_sol.icone} Humidité du sol (la plus basse)</span>
-          <span className={`text-2xl font-semibold tabular-nums ${c.humidite !== null && c.humidite < c.config.seuil ? "text-amber-600 dark:text-amber-400" : ""}`}>
+          <span className={`text-2xl font-semibold tabular-nums ${horsPlage(c.humidite) ? "text-red-600 dark:text-red-400" : ""}`}>
             {c.humidite !== null ? arrondi(c.humidite) : "—"}<span className="ml-0.5 text-sm font-normal text-muted">%</span>
           </span>
         </div>
-        <div className="mt-2"><Gauge value={c.humidite} min={c.config.seuil} max={c.config.cible} /></div>
+        <div className="mt-2"><Gauge value={c.humidite} min={pMin} max={pMax} /></div>
         <div className="mt-1.5 flex justify-between text-xs text-muted">
           <span>🚦 Déclenche sous <b className="text-foreground">{c.config.seuil} %</b></span>
           <span>🎯 Cible <b className="text-foreground">{c.config.cible} %</b></span>
         </div>
-        {secs > 0 && sol.length > 1 && <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">{secs}/{sol.length} capteur(s) sous le seuil</div>}
+        <div className="mt-1 text-xs text-muted" title="Mini le plus haut et maxi le plus bas des plants du canal">🌱 Plage des plants : <b className="text-foreground">{pMin} – {pMax} %</b></div>
+        {secs > 0 && sol.length > 1 && <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">{secs}/{sol.length} capteur(s) sous la plage</div>}
       </div>
 
       <p className="text-xs text-muted">
