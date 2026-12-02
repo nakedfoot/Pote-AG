@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 const DOT = { ok: "bg-green-500", bas: "bg-amber-500", haut: "bg-red-500", inconnu: "bg-gray-400" } as const;
 const FILTRES = { tout: "Tout", surveiller: "À surveiller", arroser: "À arroser" } as const;
 type Filtre = keyof typeof FILTRES;
+const NON_AFFECTES = "Non affectés"; // groupe affiché en bas de page
 
 type Item = { p: PlantRow; s: PlantStatus; surveiller: boolean };
 
@@ -127,7 +128,7 @@ export default async function HomePage({ searchParams }: PageProps<"/plants">) {
   // Regroupement Zone > Carré
   const groups = new Map<string, Map<string, Item[]>>();
   for (const it of shown) {
-    const z = it.p.zone_nom ?? "Non affectés";
+    const z = it.p.zone_nom ?? NON_AFFECTES;
     const c = it.p.carre_nom ?? "—";
     if (!groups.has(z)) groups.set(z, new Map());
     const cm = groups.get(z)!;
@@ -176,7 +177,7 @@ export default async function HomePage({ searchParams }: PageProps<"/plants">) {
         </p>
       )}
 
-      {[...groups].map(([zone, carres]) => (
+      {[...groups].sort(([a], [b]) => Number(a === NON_AFFECTES) - Number(b === NON_AFFECTES)).map(([zone, carres]) => (
         <section key={zone} className="space-y-4">
           <h2 className="border-b border-border pb-1 text-lg font-semibold">📍 {zone}</h2>
           {[...carres].map(([carre, its]) => {

@@ -8,7 +8,7 @@ import { listPrevisions } from "@/lib/irrigation-service";
 import { METRICS } from "@/lib/metrics";
 import { rappelsDuPlant } from "@/lib/rappels";
 import { getIrrigationSettings } from "@/lib/settings";
-import { ageJours, listPlants, plantStatus, type PlantRow, type PlantStatus } from "@/lib/queries";
+import { ageJours, estPerime, listPlants, plantStatus, type PlantRow, type PlantStatus } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -76,6 +76,10 @@ export default function SynthesePage() {
     .sort((a, b) => (b.j ?? 9999) - (a.j ?? 9999));
 
   const surveiller = items.filter(({ s }) => s.pire === "bas" || s.pire === "haut" || s.batterieBasse).length;
+  // Capteurs qui ne communiquent plus (dernière mesure de plus de 3 h, ou aucune)
+  const muets = new Set(
+    items.flatMap(({ s }) => s.mesures).filter((m) => estPerime(m.ts)).map((m) => m.capteur),
+  ).size;
   const recoltes = items.flatMap(({ p, s }) => rappelsDuPlant(p, s)).filter((r) => r.type === "recolte" || r.type === "recolte_retard").length;
 
   const previsions = listPrevisions();
@@ -97,11 +101,12 @@ export default function SynthesePage() {
       <AutoRefresh seconds={30} />
       <h1 className="text-2xl font-semibold">📊 Synthèse</h1>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <Kpi icone="🌱" valeur={items.length} label="plants suivis" />
         <Kpi icone="💧" valeur={secs.length} label="sol trop sec (capteur)" alerte />
         <Kpi icone="🚿" valeur={sansCapteur.length} label={`sans capteur, arrosage ≥ ${SANS_CAPTEUR_JOURS} j`} alerte />
         <Kpi icone="⚠️" valeur={surveiller} label="à surveiller" alerte />
+        <Kpi icone="📡" valeur={muets} label="capteur(s) sans communication" alerte />
         <Kpi icone="🧺" valeur={recoltes} label="récoltes proches" />
       </div>
 

@@ -108,6 +108,8 @@ export function plantAssoc(plantId: number): Partial<Record<MetricKey, string>> 
 
 export const STALE_MS = 3 * 3_600_000; // mesure considérée périmée au-delà de 3 h
 export const BATTERIE_BASSE = 20;
+/** Une mesure est périmée si elle n'existe pas ou date de plus de STALE_MS. */
+export const estPerime = (ts: number | null) => ts === null || Date.now() - ts > STALE_MS;
 
 export type PlantStatus = {
   mesures: PlantMesure[];
