@@ -26,7 +26,7 @@ const OPB_ROWS: [string, string, string, string][] = [
   ["💧 Humidité du sol", "min_soil_moist", "max_soil_moist", "%"],
   ["🧪 Conductivité", "min_soil_ec", "max_soil_ec", "µS/cm"],
   ["☀️ Lumière", "min_light_lux", "max_light_lux", "lx"],
-  ["☀️ Lumière (PPFD)", "min_light_mmol", "max_light_mmol", "mmol"],
+  ["☀️ Lumière journalière (DLI)", "min_light_mmol", "max_light_mmol", "mmol/m²/j"],
 ];
 
 type PlantFull = NonNullable<ReturnType<typeof getPlant>>;
@@ -149,6 +149,18 @@ function Resume({ p, status }: { p: PlantFull; status: ReturnType<typeof plantSt
                 </div>
               );
             })}
+            {status.dli.capteur && (
+              <div className="rounded-lg border border-border p-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span>☀️ Lumière reçue aujourd&apos;hui</span>
+                  <span className={`rounded-full px-2 py-0.5 text-xs ${ETAT_STYLE[status.dli.etat]}`}>{ETAT_LABEL[status.dli.etat]}</span>
+                </div>
+                <div className="mt-1 text-2xl font-semibold">{status.dli.valeur === null ? "—" : status.dli.valeur} <span className="text-sm font-normal text-muted">mol/m²</span></div>
+                <div className="text-xs text-muted">
+                  {p.dli_min !== null || p.dli_max !== null ? `Objectif ${p.dli_min ?? "—"} – ${p.dli_max ?? "—"} mol/m²/jour · ` : ""}remis à zéro à minuit · {status.dli.capteur}
+                </div>
+              </div>
+            )}
           </div>
         )}
         {(status.batterieBasse || status.perime) && status.mesures.length > 0 && (
@@ -178,6 +190,10 @@ function Resume({ p, status }: { p: PlantFull; status: ReturnType<typeof plantSt
               <span className="text-muted">{p[METRICS[k].min as keyof Plant] ?? "—"} – {p[METRICS[k].max as keyof Plant] ?? "—"} {METRICS[k].unite}</span>
             </div>
           ))}
+          <div className="flex justify-between rounded-lg bg-black/5 px-3 py-2 dark:bg-white/5">
+            <span>☀️ Lumière journalière</span>
+            <span className="text-muted">{p.dli_min ?? "—"} – {p.dli_max ?? "—"} mol/m²/jour</span>
+          </div>
         </div>
       </section>
 

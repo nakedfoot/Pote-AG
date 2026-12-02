@@ -207,6 +207,11 @@ const MIGRATIONS: string[] = [
   CREATE INDEX idx_cal_entree_plant ON cal_entree(plant_id);
   CREATE INDEX idx_cal_entree_projet ON cal_entree(projet_id);
   `,
+  // v16 : objectif de lumière journalière (DLI, mol/m²/jour) du plant
+  `
+  ALTER TABLE plant ADD COLUMN dli_min REAL;
+  ALTER TABLE plant ADD COLUMN dli_max REAL;
+  `,
 ];
 
 const g = globalThis as unknown as { __db?: DatabaseSync };

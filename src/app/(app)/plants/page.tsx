@@ -43,7 +43,7 @@ function Vignette({ p, s }: { p: PlantRow; s: PlantStatus }) {
             {p.variete ? `${p.variete} · ` : ""}{STATUTS[p.statut as keyof typeof STATUTS] ?? p.statut}{age !== null && ` · ${age} j`}
           </div>
         </div>
-        <span className={`mt-1 h-3 w-3 shrink-0 rounded-full ${DOT[s.pire]}`} title={s.mesures.length ? "État global selon les seuils" : "Pas de capteur associé"} />
+        <span className={`mt-1 h-3 w-3 shrink-0 rounded-full ${DOT[s.pire]}`} title={s.mesures.length ? "État selon l'humidité du sol et la lumière reçue aujourd'hui" : "Pas de capteur associé"} />
       </div>
 
       {s.mesures.length === 0 ? (

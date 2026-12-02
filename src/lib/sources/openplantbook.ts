@@ -13,6 +13,8 @@ async function opb<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+const enMol = (mmol: number | null | undefined) => (typeof mmol === "number" ? Math.round(mmol) / 1000 : null);
+
 export const openplantbook: Provider = {
   id: "openplantbook",
   configured: hasOpbCredentials,
@@ -42,6 +44,8 @@ export const openplantbook: Provider = {
         hum_sol_min: d.min_soil_moist, hum_sol_max: d.max_soil_moist,
         ec_min: d.min_soil_ec, ec_max: d.max_soil_ec,
         lux_min: d.min_light_lux, lux_max: d.max_light_lux,
+        // OpenPlantbook exprime la lumière journalière en mmol/m²/jour : on la garde en mol/m²/jour
+        dli_min: enMol(d.min_light_mmol), dli_max: enMol(d.max_light_mmol),
       },
     };
   },

@@ -74,7 +74,7 @@ export const CARAC_KEYS = Object.keys(CARACS) as CaracKey[];
 
 export const SEUIL_COLS = [
   "temp_min", "temp_max", "hum_air_min", "hum_air_max", "hum_sol_min", "hum_sol_max",
-  "ec_min", "ec_max", "lux_min", "lux_max",
+  "ec_min", "ec_max", "lux_min", "lux_max", "dli_min", "dli_max",
 ] as const;
 
 /** Tous les champs d'un plant pouvant être complétés par les sources (= colonnes de la table plant). */
@@ -92,6 +92,7 @@ export const FIELD_LABELS: Record<FieldKey, string> = {
   hum_sol_min: "Humidité du sol min", hum_sol_max: "Humidité du sol max",
   ec_min: "Conductivité min", ec_max: "Conductivité max",
   lux_min: "Luminosité min", lux_max: "Luminosité max",
+  dli_min: "Lumière journalière min", dli_max: "Lumière journalière max",
 };
 
 /** Valeur renvoyée par une source : nombres, textes ou liste de mois. */

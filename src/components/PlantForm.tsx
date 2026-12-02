@@ -326,6 +326,11 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
               <span className="hidden truncate text-xs text-muted sm:block">{srcLabel(METRICS[k].min) ?? srcLabel(METRICS[k].max) ?? ""}</span>
             </div>
           ))}
+          <span title="Lumière reçue sur une journée (intégrale de la luminosité, remise à zéro à minuit)">☀️ Lumière journalière (mol/m²/jour)</span>
+          {(["dli_min", "dli_max"] as const).map((col) => (
+            <input key={col} name={col} type="number" step="any" value={vals[col]} onChange={(e) => setVal(col, e.target.value)} className="input" />
+          ))}
+          <span className="hidden truncate text-xs text-muted sm:block">{srcLabel("dli_min") ?? srcLabel("dli_max") ?? ""}</span>
         </div>
       </section>
 

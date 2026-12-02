@@ -1,5 +1,7 @@
 import { all, get } from "./db";
 import { getLive } from "./live";
+import { debutJourLocal, secondesDepuisMinuit } from "./irrigation";
+import { getIrrigationSettings } from "./settings";
 import { METRICS, etatMesure, type Etat, type MetricKey } from "./metrics";
 
 export type Zone = { id: number; nom: string; couleur: string };
@@ -20,6 +22,8 @@ export type Plant = {
   hum_sol_min: number | null; hum_sol_max: number | null;
   ec_min: number | null; ec_max: number | null;
   lux_min: number | null; lux_max: number | null;
+  /** Objectif de lumière reçue sur une journée (mol/m²/jour) */
+  dli_min: number | null; dli_max: number | null;
   nom_scientifique: string | null;
   mois_semis: string | null; mois_plantation: string | null; mois_floraison: string | null; mois_fructification: string | null;
   mois_recolte: string | null; mois_taille: string | null; mois_dormance: string | null;
@@ -111,8 +115,54 @@ export const BATTERIE_BASSE = 20;
 /** Une mesure est périmée si elle n'existe pas ou date de plus de STALE_MS. */
 export const estPerime = (ts: number | null) => ts === null || Date.now() - ts > STALE_MS;
 
+/** Lux -> µmol/m²/s de lumière utile (PPFD) : facteur usuel de la lumière du jour (~54 lx par µmol/m²/s). */
+const LUX_VERS_PPFD = 0.0185;
+/** Au-delà de cet écart entre deux mesures, le capteur est considéré muet : on n'extrapole pas la lumière. */
+const TROU_MAX_MS = 15 * 60_000;
+/** Un objectif minimal de lumière n'est jugé « manqué » qu'en fin de journée (avant, la journée n'est pas finie). */
+const HEURE_BILAN_DLI = 21;
+
+export type DliJour = {
+  /** Lumière reçue depuis minuit (mol/m²), null sans capteur de luminosité ou sans mesure du jour */
+  valeur: number | null;
+  etat: Etat;
+  /** Capteur de luminosité utilisé */
+  capteur: string | null;
+};
+
+/** Intégrale de la luminosité depuis minuit (heure locale) : lumière reçue aujourd'hui en mol/m². */
+export function dliAujourdhui(p: Plant, now = Date.now()): DliJour {
+  const cap = get<{ capteur_id: number; champ: string; nom: string }>(
+    `SELECT pc.capteur_id, pc.champ, c.friendly_name nom FROM plant_capteur pc JOIN capteur c ON c.id = pc.capteur_id
+     WHERE pc.plant_id = ? AND pc.metrique = 'lux' LIMIT 1`, p.id,
+  );
+  if (!cap) return { valeur: null, etat: "inconnu", capteur: null };
+  const tz = getIrrigationSettings().fuseau;
+  const debut = debutJourLocal(now, tz);
+  const pts = all<{ ts: number; valeur: number }>(
+    "SELECT ts, valeur FROM mesure WHERE capteur_id = ? AND champ = ? AND ts >= ? ORDER BY ts", cap.capteur_id, cap.champ, debut,
+  );
+  if (pts.length === 0) return { valeur: null, etat: "inconnu", capteur: cap.nom };
+  let umol = 0; // µmol/m²
+  for (let i = 0; i < pts.length; i++) {
+    const fin = i + 1 < pts.length ? pts[i + 1].ts : now;
+    const dt = Math.min(fin - pts[i].ts, TROU_MAX_MS) / 1000;
+    umol += Math.max(0, pts[i].valeur) * LUX_VERS_PPFD * dt;
+  }
+  const valeur = Math.round(umol / 1e4) / 100; // mol/m², 2 décimales
+  let etat: Etat = "inconnu";
+  if (p.dli_min !== null || p.dli_max !== null) {
+    const finDeJournee = secondesDepuisMinuit(now, tz) >= HEURE_BILAN_DLI * 3600;
+    etat = p.dli_max !== null && valeur > p.dli_max ? "haut" : p.dli_min !== null && valeur < p.dli_min && finDeJournee ? "bas" : "ok";
+  }
+  return { valeur, etat, capteur: cap.nom };
+}
+
 export type PlantStatus = {
   mesures: PlantMesure[];
+  /** Lumière reçue aujourd'hui (intégrale de la luminosité depuis minuit) */
+  dli: DliJour;
+  /** État global (pastille « à surveiller ») : uniquement l'humidité du sol et la lumière reçue dans la journée */
   pire: Etat;
   perime: boolean;
   batterie: number | null;
@@ -123,7 +173,9 @@ export type PlantStatus = {
 
 export function plantStatus(p: Plant): PlantStatus {
   const mesures = plantMesures(p);
-  const pire: Etat = mesures.some((m) => m.etat === "haut") ? "haut" : mesures.some((m) => m.etat === "bas") ? "bas" : mesures.some((m) => m.etat === "ok") ? "ok" : "inconnu";
+  const dli = dliAujourdhui(p);
+  const etats = [...mesures.filter((m) => m.metrique === "hum_sol").map((m) => m.etat), dli.etat];
+  const pire: Etat = etats.includes("haut") ? "haut" : etats.includes("bas") ? "bas" : etats.includes("ok") ? "ok" : "inconnu";
   const perime = mesures.some((m) => m.ts === null || Date.now() - m.ts > STALE_MS);
   // Batterie : dernière valeur reçue (mémoire) des capteurs associés.
   const noms = all<{ friendly_name: string }>(
@@ -133,7 +185,7 @@ export function plantStatus(p: Plant): PlantStatus {
   const batterie = bats.length ? Math.min(...bats) : null;
   const sol = mesures.find((m) => m.metrique === "hum_sol");
   return {
-    mesures, pire, perime, batterie,
+    mesures, dli, pire, perime, batterie,
     batterieBasse: batterie !== null && batterie <= BATTERIE_BASSE,
     aArroser: sol?.etat === "bas",
     dernierArrosage: get<{ d: string | null }>("SELECT MAX(date) d FROM evenement WHERE plant_id = ? AND type = 'arrosage'", p.id)?.d ?? null,
