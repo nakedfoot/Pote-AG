@@ -23,7 +23,7 @@ export type Scene = {
 const COTE_G = 10.05, COTE_D = 6, COTE_N = 11.7;
 const LARGEUR = Math.sqrt(COTE_N ** 2 - (COTE_G - COTE_D) ** 2); // ≈ 10,98 m
 
-/** Jardin derrière la maison : clôture bois de 2 m, deux cabanons, un composteur, un cerisier, une terrasse. */
+/** Jardin derrière la maison : clôture bois de 2 m, un cabanon, un composteur, un cerisier, une terrasse. */
 const JARDIN_DERRIERE: Scene = {
   id: "jardin-derriere",
   nom: "Jardin derrière",
@@ -36,7 +36,6 @@ const JARDIN_DERRIERE: Scene = {
   decor: [
     { type: "cabanon", nom: "Cabanon de jardin", x0: 0, y0: 6.9, x1: 2.1, y1: 9.0, h: 2, style: "bleu", porte: [0.7, 0.8, 1.7] },
     { type: "cabanon", nom: "Composteur", x0: 0, y0: 1.45, x1: 0.6, y1: 2.05, h: 0.9, style: "bois" },
-    { type: "cabanon", nom: "Cabanon à bois", x0: 0, y0: 0, x1: 1.1, y1: 1.3, h: 1.8, style: "bois", porte: [0.15, 0.7, 1.5] },
     { type: "arbre", nom: "Cerisier", x: 5, y: 2.8, rayon: 0.75, h: 8 },
   ],
 };

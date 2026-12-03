@@ -30,11 +30,13 @@ type Depart = [x: number, y: number, ang: number, len: number, w: number, prof: 
  * au bout des rameaux. Le ciel reste visible entre les branches. Sert à l'arbre et à l'arbuste.
  */
 function Ramure({
-  rand, departs, tronc, feuillesTotal, rayonBouquet, tailleFeuille, centre, rx, ry, ecart, fruit, fleurs,
+  rand, departs, tronc, feuillesTotal, rayonBouquet, tailleFeuille, centre, rx, ry, ecart, fruit, fleurs, ombreSol,
 }: {
   rand: () => number; departs: Depart[]; tronc?: ReactNode; feuillesTotal: number; rayonBouquet: number;
   tailleFeuille: number; centre: number; rx: number; ry: number; ecart: number; fruit?: { couleur: string; rayon: number } | null;
   fleurs?: { couleur: string; rayon: number } | null;
+  /** Ombre portée au sol fidèle aux branches et aux bouquets (soleil à gauche) ; `uid` pour le flou */
+  ombreSol?: string;
 }) {
   const segs: Segment[] = [];
   const bouts: { x: number; y: number }[] = [];
@@ -89,8 +91,24 @@ function Ramure({
       })
     : [];
 
+  // Ombre : chaque point à la hauteur h se projette à (x + h·0,3 ; −h·0,12) au sol
+  const proj = (x: number, y: number) => [x - y * 0.3, y * 0.12] as const;
+  const ombreSolNode = ombreSol && (
+    <g opacity={0.3} filter={`url(#flou${ombreSol})`}>
+      {segs.map((g, i) => {
+        const [a, b] = proj(g.x1, g.y1), [c, d] = proj(g.x2, g.y2);
+        return <line key={i} x1={a} y1={b} x2={c} y2={d} stroke="#000" strokeWidth={Math.max(1, g.w * 0.8)} strokeLinecap="round" />;
+      })}
+      {bouts.map((b, i) => {
+        const [x, y] = proj(b.x, b.y);
+        return <ellipse key={i} cx={x} cy={y} rx={rayonBouquet * 1.5} ry={rayonBouquet * 0.6} fill="#000" />;
+      })}
+    </g>
+  );
+
   return (
     <>
+      {ombreSolNode}
       {tronc}
       {[...segs].sort((a, b) => b.w - a.w).map((g, i) => (
         <line key={i} x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2} stroke="#4e331c" strokeWidth={Math.max(0.6, g.w)} strokeLinecap="round" />
@@ -115,7 +133,7 @@ function Ramure({
 }
 
 /** Arbre : tronc évasé qui se divise en une flèche centrale et quatre maîtresses branches. */
-function Arbre({ H, rand, uid, fruit, fleurs }: { H: number; rand: () => number; uid: string; fruit: string | null; fleurs: string | null }) {
+function Arbre({ H, rand, uid, fruit, fleurs, ombreRamure }: { H: number; rand: () => number; uid: string; fruit: string | null; fleurs: string | null; ombreRamure?: boolean }) {
   const tw = Math.max(2, H * 0.06); // largeur du tronc à la base
   const yTronc = -H * 0.36; // sommet du tronc, où partent les branches
   const tronc = (
@@ -133,7 +151,7 @@ function Arbre({ H, rand, uid, fruit, fleurs }: { H: number; rand: () => number;
   ];
   return (
     <Ramure
-      rand={rand} departs={departs} tronc={tronc} feuillesTotal={H > 150 ? 1100 : 240} rayonBouquet={H * 0.085}
+      rand={rand} departs={departs} tronc={tronc} ombreSol={ombreRamure ? uid : undefined} feuillesTotal={H > 150 ? 1100 : 240} rayonBouquet={H * 0.085}
       tailleFeuille={clamp(H * 0.085, 2.4, H > 150 ? 15 : 7)} centre={-H * 0.7} rx={H * 0.4} ry={H * 0.32} ecart={1.15}
       fruit={fruit ? { couleur: fruit, rayon: clamp(H * 0.03, 1.4, 5) } : null}
       fleurs={fleurs ? { couleur: fleurs, rayon: clamp(H * 0.028, 1.5, 4.5) } : null}
@@ -166,11 +184,13 @@ function Arbuste({ H, rand, fruit, fleurs }: { H: number; rand: () => number; fr
  * viennent du `<defs>` parent.
  */
 export default function Plante3D({
-  type, x, y, hcm, esp, fruit = null, fleurs = null, s, id, uid, ombre = 1,
+  type, x, y, hcm, esp, fruit = null, fleurs = null, s, id, uid, ombre = 1, ombreRamure = false,
 }: {
   type: TypePlante; x: number; y: number; hcm: number; esp: number | null; fruit?: string | null; fleurs?: string | null; s: number; id: number; uid: string;
   /** Taille de l'ombre au sol (1 = normale) */
   ombre?: number;
+  /** Arbre : ombre au sol qui suit les branches (remplace l'ombre ronde) */
+  ombreRamure?: boolean;
 }) {
   const H = Math.max(hcm * s, 6);
   const u = (n: string) => `url(#${n}${uid})`;
@@ -186,7 +206,7 @@ export default function Plante3D({
   } else if (type === "arbre") {
     // Couronne d'environ 0,8 × la hauteur
     W = H * 0.8;
-    corps = <Arbre H={H} rand={rand} uid={uid} fruit={fruit} fleurs={fleurs} />;
+    corps = <Arbre H={H} rand={rand} uid={uid} fruit={fruit} fleurs={fleurs} ombreRamure={ombreRamure} />;
   } else if (type === "arbuste") {
     // Buisson : environ 0,9 × la hauteur de large
     W = H * 0.9;
@@ -307,7 +327,7 @@ export default function Plante3D({
 
   return (
     <g transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>
-      <ellipse cx={0} cy={0.5} rx={W * 0.45 * ombre} ry={W * 0.15 * ombre} fill="#000" opacity={0.35} />
+      {!(ombreRamure && type === "arbre") && <ellipse cx={0} cy={0.5} rx={W * 0.45 * ombre} ry={W * 0.15 * ombre} fill="#000" opacity={0.35} />}
       {corps}
     </g>
   );

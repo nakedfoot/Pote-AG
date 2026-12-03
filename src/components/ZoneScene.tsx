@@ -112,7 +112,7 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
       const [bx, by] = P(d.x, d.y);
       items.push({
         key: `d${i}`, y: d.y, x: d.x,
-        node: <Plante3D key={`d${i}`} type="arbre" x={bx} y={by} hcm={d.h * 100} esp={null} fruit="#c8102e" s={S / 100} id={7} uid={uid} ombre={0.62} />,
+        node: <Plante3D key={`d${i}`} type="arbre" x={bx} y={by} hcm={d.h * 100} esp={null} fruit="#c8102e" s={S / 100} id={7} uid={uid} ombreRamure />,
       });
     }
   }
@@ -129,7 +129,7 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
       node: (
         <g key={`c${c.id}`}>
           {g && (
-            <CarreGraphic longueur={l} largeur={w} hauteur={c.hauteur_cm} pieds={c.pieds} plants={c.plants} px={S / 100} cotes={false} kx={KX} ky={KY}
+            <CarreGraphic longueur={l} largeur={w} hauteur={c.hauteur_cm} pieds={c.pieds} plants={c.plants} px={S / 100} cotes={false} sceneSol kx={KX} ky={KY}
               svgProps={{ x: ax - g.x0, y: ay - g.yg, width: g.W, height: g.H, overflow: "visible" }} />
           )}
           <g transform={`translate(${cx.toFixed(1)} ${(ay + 8).toFixed(1)})`}>

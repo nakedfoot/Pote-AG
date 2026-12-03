@@ -44,10 +44,12 @@ export function geomCarre(
  * `px` : échelle imposée en pixels par cm (scène de zone) ; `cotes` : afficher les dimensions ; `kx`/`ky` : inclinaison.
  */
 export default function CarreGraphic({
-  longueur, largeur, hauteur, pieds = false, plants = [], className = "w-full", px, cotes = true, kx = KX, ky = KY, svgProps,
+  longueur, largeur, hauteur, pieds = false, plants = [], className = "w-full", px, cotes = true, kx = KX, ky = KY, svgProps, sceneSol = false,
 }: {
   longueur: number | null; largeur: number | null; hauteur: number | null; pieds?: boolean; plants?: PlantDessin[]; className?: string;
   px?: number; cotes?: boolean; kx?: number; ky?: number; svgProps?: SVGProps<SVGSVGElement>;
+  /** Posé dans une scène : pas de rond d'herbe, ombre uniquement sur le côté droit (sans pieds) */
+  sceneSol?: boolean;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   if (!longueur || !largeur) {
@@ -98,7 +100,9 @@ export default function CarreGraphic({
     });
   const yRebordAvant = top(0, tv)[1];
 
-  const ombre: Pt[] = [[x0 + 4, yg + 2], [x0 + L + 4, yg + 2], [x0 + L + dx + 7, yg - dy + 3], [x0 + dx + 6, yg - dy + 3]];
+  const ombre: Pt[] = sceneSol && !pieds
+    ? [[x0 + L, yg], [x0 + L + dx, yg - dy], [x0 + L + dx + Hh * 0.7, yg - dy], [x0 + L + Hh * 0.7, yg]]
+    : [[x0 + 4, yg + 2], [x0 + L + 4, yg + 2], [x0 + L + dx + 7, yg - dy + 3], [x0 + dx + 6, yg - dy + 3]];
 
   // Pieds : quatre poteaux carrés aux coins, du fond vers l'avant
   const a = Math.min(Math.max(PIED_SECTION_CM * s, 2), L / 3, D / 3);
@@ -159,10 +163,10 @@ export default function CarreGraphic({
       </defs>
 
       {/* Sol herbeux et ombre portée */}
-      <g clipPath={`url(#clipHerbe${uid})`}>
+      {!sceneSol && <g clipPath={`url(#clipHerbe${uid})`}>
         <ellipse cx={x0 + (L + dx) / 2} cy={yg - dy / 2 + 2} rx={Math.min(vw / 2, (L + dx) / 2 + 28)} ry={Math.min(vh / 2, dy / 2 + 22)} fill={`url(#sol${uid})`} />
         <ellipse cx={x0 + (L + dx) / 2} cy={yg - dy / 2 + 2} rx={Math.min(vw / 2, (L + dx) / 2 + 28)} ry={Math.min(vh / 2, dy / 2 + 22)} fill="#fff" filter={f("herbe")} opacity="0.35" />
-      </g>
+      </g>}
       <polygon points={poly(ombre)} fill="#000" opacity="0.4" filter={f("flou")} />
 
       {poteaux.map((p, i) => (
