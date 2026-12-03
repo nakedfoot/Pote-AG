@@ -56,7 +56,7 @@ function Ligne({ p, s, detail }: { p: PlantRow; s: PlantStatus; detail: string }
 
 export default function SynthesePage() {
   const items: Item[] = listPlants()
-    .filter((p) => p.statut !== "termine")
+    .filter((p) => p.statut !== "termine" && p.carre_id !== null) // non affectés = pas plantés : pas de suivi
     .map((p) => ({ p, s: plantStatus(p) }));
 
   // 1) Sol trop sec selon le capteur, les plus secs d'abord (écart relatif au seuil minimum)

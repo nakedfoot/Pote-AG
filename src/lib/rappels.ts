@@ -37,6 +37,7 @@ export function rappelsDuPlant(p: PlantRow, s: PlantStatus): Rappel[] {
 }
 
 export function listRappels(): Rappel[] {
-  const all = listPlants().flatMap((p) => rappelsDuPlant(p, plantStatus(p)));
+  // Un plant sans carré n'est pas planté : pas d'alerte
+  const all = listPlants().filter((p) => p.carre_id !== null).flatMap((p) => rappelsDuPlant(p, plantStatus(p)));
   return all.sort((a, b) => b.urgence - a.urgence || a.nom.localeCompare(b.nom));
 }

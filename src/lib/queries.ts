@@ -153,7 +153,8 @@ export function dliAujourdhui(p: Plant, now = Date.now()): DliJour {
   let etat: Etat = "inconnu";
   if (p.dli_min !== null || p.dli_max !== null) {
     const finDeJournee = secondesDepuisMinuit(now, tz) >= HEURE_BILAN_DLI * 3600;
-    etat = p.dli_max !== null && valeur > p.dli_max ? "haut" : p.dli_min !== null && valeur < p.dli_min && finDeJournee ? "bas" : "ok";
+    // Pas d'alerte haute : trop de lumière n'est pas un problème
+    etat = p.dli_min !== null && valeur < p.dli_min && finDeJournee ? "bas" : "ok";
   }
   return { valeur, etat, capteur: cap.nom };
 }
