@@ -4,6 +4,8 @@ import CarreGraphic from "@/components/CarreGraphic";
 import Zoomable from "@/components/Zoomable";
 import { formatDimensions } from "@/lib/carres";
 import { plantsParCarre } from "@/lib/carre-plants";
+import { SCENES } from "@/lib/plans";
+import { setZoneScene } from "@/app/actions/scene";
 import { listCarres, listZones } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +48,17 @@ export default async function ZonesPage() {
                   <button className="btn-danger">Supprimer</button>
                 </form>
               </div>
+
+              <form action={setZoneScene} className="flex flex-wrap items-center gap-2 text-sm">
+                <input type="hidden" name="id" value={z.id} />
+                <label htmlFor={`scene${z.id}`} className="text-muted">🗺️ Plan</label>
+                <select id={`scene${z.id}`} name="scene" defaultValue={z.scene ?? ""} className="input w-auto">
+                  <option value="">Aucun (carrés regroupés)</option>
+                  {Object.values(SCENES).map((s) => <option key={s.id} value={s.id}>{s.nom}</option>)}
+                </select>
+                <button className="btn-secondary">Appliquer</button>
+                {z.scene && <Link href={`/zones/${z.id}/plan`} className="btn">📐 Placer les carrés</Link>}
+              </form>
 
               <p className="text-xs text-muted">
                 {mine.length} carré(s) · {mine.reduce((n, c) => n + c.nb_plants, 0)} plant(s)

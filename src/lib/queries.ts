@@ -4,13 +4,15 @@ import { debutJourLocal, secondesDepuisMinuit } from "./irrigation";
 import { getIrrigationSettings } from "./settings";
 import { METRICS, etatMesure, type Etat, type MetricKey } from "./metrics";
 
-export type Zone = { id: number; nom: string; couleur: string };
+export type Zone = { id: number; nom: string; couleur: string; scene: string | null };
 export type Carre = {
   id: number; zone_id: number; nom: string; dimensions: string | null; exposition: string | null;
   /** Dimensions en cm : longueur, largeur, hauteur du cadre */
   longueur_cm: number | null; largeur_cm: number | null; hauteur_cm: number | null;
   /** 1 si le carré repose sur quatre pieds */
   pieds: number;
+  /** Position dans le plan de la zone (m, coin avant-gauche) ; null = non placé */
+  scene_x: number | null; scene_y: number | null; scene_rot: number;
 };
 export type Plant = {
   id: number; carre_id: number | null; nom: string; variete: string | null; photo: string | null;

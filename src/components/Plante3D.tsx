@@ -133,8 +133,8 @@ function Arbre({ H, rand, uid, fruit, fleurs }: { H: number; rand: () => number;
   ];
   return (
     <Ramure
-      rand={rand} departs={departs} tronc={tronc} feuillesTotal={240} rayonBouquet={H * 0.085}
-      tailleFeuille={clamp(H * 0.085, 2.4, 7)} centre={-H * 0.7} rx={H * 0.4} ry={H * 0.32} ecart={1.15}
+      rand={rand} departs={departs} tronc={tronc} feuillesTotal={H > 150 ? 1100 : 240} rayonBouquet={H * 0.085}
+      tailleFeuille={clamp(H * 0.085, 2.4, H > 150 ? 15 : 7)} centre={-H * 0.7} rx={H * 0.4} ry={H * 0.32} ecart={1.15}
       fruit={fruit ? { couleur: fruit, rayon: clamp(H * 0.03, 1.4, 5) } : null}
       fleurs={fleurs ? { couleur: fleurs, rayon: clamp(H * 0.028, 1.5, 4.5) } : null}
     />
@@ -166,9 +166,11 @@ function Arbuste({ H, rand, fruit, fleurs }: { H: number; rand: () => number; fr
  * viennent du `<defs>` parent.
  */
 export default function Plante3D({
-  type, x, y, hcm, esp, fruit = null, fleurs = null, s, id, uid,
+  type, x, y, hcm, esp, fruit = null, fleurs = null, s, id, uid, ombre = 1,
 }: {
   type: TypePlante; x: number; y: number; hcm: number; esp: number | null; fruit?: string | null; fleurs?: string | null; s: number; id: number; uid: string;
+  /** Taille de l'ombre au sol (1 = normale) */
+  ombre?: number;
 }) {
   const H = Math.max(hcm * s, 6);
   const u = (n: string) => `url(#${n}${uid})`;
@@ -305,7 +307,7 @@ export default function Plante3D({
 
   return (
     <g transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>
-      <ellipse cx={0} cy={0.5} rx={W * 0.45} ry={W * 0.15} fill="#000" opacity={0.35} />
+      <ellipse cx={0} cy={0.5} rx={W * 0.45 * ombre} ry={W * 0.15 * ombre} fill="#000" opacity={0.35} />
       {corps}
     </g>
   );

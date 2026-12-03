@@ -212,6 +212,14 @@ const MIGRATIONS: string[] = [
   ALTER TABLE plant ADD COLUMN dli_min REAL;
   ALTER TABLE plant ADD COLUMN dli_max REAL;
   `,
+  // v17 : plan d'une zone (scène isométrique) et position de ses carrés (m, coin avant-gauche ; rotation 0 ou 90°)
+  `
+  ALTER TABLE zone ADD COLUMN scene TEXT;
+  ALTER TABLE carre ADD COLUMN scene_x REAL;
+  ALTER TABLE carre ADD COLUMN scene_y REAL;
+  ALTER TABLE carre ADD COLUMN scene_rot INTEGER NOT NULL DEFAULT 0;
+  UPDATE zone SET scene = 'jardin-derriere' WHERE lower(nom) LIKE 'jardin derri%re';
+  `,
 ];
 
 const g = globalThis as unknown as { __db?: DatabaseSync };

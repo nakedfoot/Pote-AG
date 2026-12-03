@@ -1,10 +1,11 @@
-import { useId } from "react";
+import { useId, type SVGProps } from "react";
 import Plante3D from "@/components/Plante3D";
 import { EPAISSEUR_CM, PIED_HAUTEUR_CM, PIED_SECTION_CM, type PlantDessin } from "@/lib/carres";
 
 const W = 240, H = 160;
 const PAD = { l: 30, r: 34, t: 10, b: 22 };
-const KX = 0.5, KY = 0.32; // inclinaison de la largeur (projection oblique)
+/** Inclinaison de la largeur (projection oblique) */
+export const KX = 0.5, KY = 0.32;
 const PLANCHE_CM = 15; // hauteur d'une planche, pour le dessin du bois
 const PLANTE_MAX_CM = 250; // hauteur maximale dessinée, pour que le carré reste lisible
 
@@ -17,43 +18,61 @@ const poly = (pts: Pt[]) => pts.map((p) => `${p[0].toFixed(2)},${p[1].toFixed(2)
  * et hauteur du cadre. Rendu réaliste en SVG pur (veinures du bois, terre, ombre portée, herbe).
  * Composant sans état, prévu pour être réutilisé (ex. vue potager).
  */
+/** Géométrie du dessin (px). Avec `px` (pixels par cm) l'échelle est imposée et la taille du dessin en découle : sert à placer le carré dans une scène. */
+export function geomCarre(
+  longueur: number, largeur: number, hauteur: number | null, pieds: boolean, plants: PlantDessin[], px?: number, kx = KX, ky = KY,
+) {
+  const h = hauteur ?? 0;
+  const lp = pieds ? PIED_HAUTEUR_CM : 0; // hauteur des pieds
+  // Plants : y = 0 au fond du carré ; la hauteur dépasse du carré, on la compte dans l'emprise du dessin
+  const pl = plants.map((p) => ({ ...p, hc: Math.min(PLANTE_MAX_CM, Math.max(4, p.hauteur)) }));
+  const haut = pl.reduce((m, p) => Math.max(m, (1 - p.y) * largeur * ky + p.hc), largeur * ky);
+  const ext = { x: longueur + largeur * kx, y: h + lp + haut };
+  if (px) {
+    const aw = ext.x * px, ah = ext.y * px;
+    return { W: aw + PAD.l + PAD.r, H: ah + PAD.t + PAD.b, s: px, x0: PAD.l, yg: PAD.t + ah, h, lp, pl };
+  }
+  const aw = W - PAD.l - PAD.r, ah = H - PAD.t - PAD.b;
+  const s = Math.min(aw / ext.x, ah / ext.y);
+  return { W, H, s, x0: PAD.l + (aw - ext.x * s) / 2, yg: PAD.t + (ah + ext.y * s) / 2, h, lp, pl };
+}
+
+/**
+ * Carré potager en bois vu en perspective, à l'échelle : longueur (face avant), largeur (profondeur)
+ * et hauteur du cadre. Rendu réaliste en SVG pur (veinures du bois, terre, ombre portée, herbe).
+ * Composant sans état, prévu pour être réutilisé (ex. vue potager).
+ * `px` : échelle imposée en pixels par cm (scène de zone) ; `cotes` : afficher les dimensions ; `kx`/`ky` : inclinaison.
+ */
 export default function CarreGraphic({
-  longueur, largeur, hauteur, pieds = false, plants = [], className = "w-full",
+  longueur, largeur, hauteur, pieds = false, plants = [], className = "w-full", px, cotes = true, kx = KX, ky = KY, svgProps,
 }: {
   longueur: number | null; largeur: number | null; hauteur: number | null; pieds?: boolean; plants?: PlantDessin[]; className?: string;
+  px?: number; cotes?: boolean; kx?: number; ky?: number; svgProps?: SVGProps<SVGSVGElement>;
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   if (!longueur || !largeur) {
+    if (px) return null;
     return (
       <div className={`flex items-center justify-center rounded-lg bg-black/5 text-center text-xs text-muted dark:bg-white/5 ${className}`} style={{ aspectRatio: `${W} / ${H}` }}>
         Longueur et largeur à renseigner
       </div>
     );
   }
-  const h = hauteur ?? 0;
-  const lp = pieds ? PIED_HAUTEUR_CM : 0; // hauteur des pieds
-  // Plants : y = 0 au fond du carré ; la hauteur dépasse du carré, on la compte dans l'emprise du dessin
-  const pl = plants.map((p) => ({ ...p, hc: Math.min(PLANTE_MAX_CM, Math.max(4, p.hauteur)) }));
-  const haut = pl.reduce((m, p) => Math.max(m, (1 - p.y) * largeur * KY + p.hc), largeur * KY);
-  const ext = { x: longueur + largeur * KX, y: h + lp + haut };
-  const aw = W - PAD.l - PAD.r, ah = H - PAD.t - PAD.b;
-  const s = Math.min(aw / ext.x, ah / ext.y);
-  const x0 = PAD.l + (aw - ext.x * s) / 2;
-  const yg = PAD.t + (ah + ext.y * s) / 2; // sol, devant
+  const { W: vw, H: vh, s, x0, yg, h, lp, pl } = geomCarre(longueur, largeur, hauteur, pieds, plants, px, kx, ky);
   const L = longueur * s, D = largeur * s, Hh = h * s, Lp = lp * s;
   const yb = yg - Lp; // bas de la face avant du cadre
-  const dx = D * KX, dy = D * KY;
+  const dx = D * kx, dy = D * ky;
   const yt = yb - Hh; // niveau du dessus du cadre
 
   // Point sur le plan du dessus : u le long de la longueur, v en profondeur (en px)
-  const top = (u: number, v: number): Pt => [x0 + u + v * KX, yt - v * KY];
+  const top = (u: number, v: number): Pt => [x0 + u + v * kx, yt - v * ky];
 
   // Épaisseur du cadre (≈ 3 cm), terre légèrement en contrebas
   // t : épaisseur des planches (2,1 cm, à l'échelle) mesurée sur la longueur. Les rebords gauche/droite sont
   // inclinés par la perspective : leur épaisseur perpendiculaire vaut t·sin(θ). En profondeur (v), on choisit tv pour
   // que les rebords avant/arrière aient exactement la même épaisseur apparente (tv·KY = t·sin(θ) → tv = t / |(KX, KY)|).
   const t = Math.min(Math.max(EPAISSEUR_CM * s, 1.2), L / 4, D / 6);
-  const tv = t / Math.hypot(KX, KY);
+  const tv = t / Math.hypot(kx, ky);
   const creux = h > 0 ? Math.min(Hh * 0.25, 7) : 0;
   const soil = (pts: Pt[]) => pts.map(([x, y]) => [x, y + creux] as Pt);
 
@@ -83,7 +102,7 @@ export default function CarreGraphic({
 
   // Pieds : quatre poteaux carrés aux coins, du fond vers l'avant
   const a = Math.min(Math.max(PIED_SECTION_CM * s, 2), L / 3, D / 3);
-  const sol = (u: number, v: number): Pt => [x0 + u + v * KX, yg - v * KY];
+  const sol = (u: number, v: number): Pt => [x0 + u + v * kx, yg - v * ky];
   const poteaux = pieds
     ? [[0, D - a], [L - a, D - a], [0, 0], [L - a, 0]].map(([u, v]) => {
         const p0 = sol(u, v), p1 = sol(u + a, v), p2 = sol(u + a, v + a);
@@ -95,7 +114,7 @@ export default function CarreGraphic({
   const label = "fill-muted text-[10px]";
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className={className} role="img" aria-label={`Carré de ${cm(longueur)} sur ${cm(largeur)}${hauteur ? `, hauteur ${cm(hauteur)}` : ""}`}>
+    <svg viewBox={`0 0 ${vw} ${vh}`} className={px ? undefined : className} {...svgProps} role="img" aria-label={`Carré de ${cm(longueur)} sur ${cm(largeur)}${hauteur ? `, hauteur ${cm(hauteur)}` : ""}`}>
       <defs>
         {/* Veinures du bois : bruit étiré horizontalement */}
         <filter id={`grain${uid}`} x="0" y="0" width="100%" height="100%">
@@ -135,14 +154,14 @@ export default function CarreGraphic({
         <radialGradient id={`leafL${uid}`} cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#8ed45a" /><stop offset="1" stopColor="#3f8f2e" /></radialGradient>
         <radialGradient id={`leafD${uid}`} cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#58a83c" /><stop offset="1" stopColor="#2a6a22" /></radialGradient>
         <linearGradient id={`trunk${uid}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#8a5d36" /><stop offset="1" stopColor="#4e331c" /></linearGradient>
-        <clipPath id={`plantes${uid}`}><rect x="0" y="0" width={W} height={Math.max(0, yRebordAvant)} /></clipPath>
-        <clipPath id={`clipHerbe${uid}`}><rect x="0" y="0" width={W} height={H} /></clipPath>
+        <clipPath id={`plantes${uid}`}><rect x="0" y="0" width={vw} height={Math.max(0, yRebordAvant)} /></clipPath>
+        <clipPath id={`clipHerbe${uid}`}><rect x="0" y="0" width={vw} height={vh} /></clipPath>
       </defs>
 
       {/* Sol herbeux et ombre portée */}
       <g clipPath={`url(#clipHerbe${uid})`}>
-        <ellipse cx={x0 + (L + dx) / 2} cy={yg - dy / 2 + 2} rx={Math.min(W / 2, (L + dx) / 2 + 28)} ry={Math.min(H / 2, dy / 2 + 22)} fill={`url(#sol${uid})`} />
-        <ellipse cx={x0 + (L + dx) / 2} cy={yg - dy / 2 + 2} rx={Math.min(W / 2, (L + dx) / 2 + 28)} ry={Math.min(H / 2, dy / 2 + 22)} fill="#fff" filter={f("herbe")} opacity="0.35" />
+        <ellipse cx={x0 + (L + dx) / 2} cy={yg - dy / 2 + 2} rx={Math.min(vw / 2, (L + dx) / 2 + 28)} ry={Math.min(vh / 2, dy / 2 + 22)} fill={`url(#sol${uid})`} />
+        <ellipse cx={x0 + (L + dx) / 2} cy={yg - dy / 2 + 2} rx={Math.min(vw / 2, (L + dx) / 2 + 28)} ry={Math.min(vh / 2, dy / 2 + 22)} fill="#fff" filter={f("herbe")} opacity="0.35" />
       </g>
       <polygon points={poly(ombre)} fill="#000" opacity="0.4" filter={f("flou")} />
 
@@ -207,10 +226,13 @@ export default function CarreGraphic({
         </g>
       )}
 
-      {/* Cotes */}
+      {cotes && (
+        <>
       <text x={x0 + L / 2} y={yg + 14} textAnchor="middle" className={label}>{cm(longueur)}</text>
       <text x={x0 + L + dx + 4} y={yt - dy / 2 + 3} className={label}>{cm(largeur)}</text>
       {h > 0 && <text x={x0 - 4} y={yb - Hh / 2 + 3} textAnchor="end" className={label}>{cm(h)}</text>}
+        </>
+      )}
     </svg>
   );
 }
