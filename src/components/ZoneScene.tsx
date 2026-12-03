@@ -122,9 +122,12 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
   }
   for (const c of carres) {
     const e = empreinte(c.longueur_cm, c.largeur_cm, c.rot);
-    const [l, w] = c.rot === 90 ? [c.largeur_cm, c.longueur_cm] : [c.longueur_cm, c.largeur_cm];
-    // Carré pivoté de 90° (sens horaire vu du dessus) : x' = 1 − y, y' = x
-    const plants = c.rot === 90 ? c.plants.map((p) => ({ ...p, x: 1 - p.y, y: p.x })) : c.plants;
+    const [l, w] = c.rot % 180 === 90 ? [c.largeur_cm, c.longueur_cm] : [c.longueur_cm, c.largeur_cm];
+    // Rotation horaire vue du dessus, par quarts de tour : (x, y) → (1 − y, x) → (1 − x, 1 − y) → (y, 1 − x)
+    const plants = c.rot === 90 ? c.plants.map((p) => ({ ...p, x: 1 - p.y, y: p.x }))
+      : c.rot === 180 ? c.plants.map((p) => ({ ...p, x: 1 - p.x, y: 1 - p.y }))
+      : c.rot === 270 ? c.plants.map((p) => ({ ...p, x: p.y, y: 1 - p.x }))
+      : c.plants;
     const g = l && w ? geomCarre(l, w, c.hauteur_cm, c.pieds, plants, S / 100, KX, KY) : null;
     const [ax, ay] = P(c.x, c.y);
     const cx = ax + (e.w * S) / 2;

@@ -41,7 +41,7 @@ export async function saveSceneCarres(zoneId: number, json: string): Promise<Act
     const c = carres.find((k) => k.id === Number(e.id));
     if (!c) continue;
     if (e.x === null || e.y === null) { retires.push(c.id); continue; }
-    const rot = Number(e.rot) === 90 ? 90 : 0;
+    const rot = [90, 180, 270].includes(Number(e.rot)) ? Number(e.rot) : 0;
     const x = Math.round(Number(e.x) * 100) / 100, y = Math.round(Number(e.y) * 100) / 100;
     const { w, d } = empreinte(c.longueur_cm, c.largeur_cm, rot);
     const r = { x, y, w, d };

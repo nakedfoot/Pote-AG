@@ -48,10 +48,10 @@ export function yNord(s: Scene, x: number): number {
   return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
 }
 export const largeurScene = (s: Scene) => s.polygone[1][0];
-/** Emprise au sol d'un carré (m) selon sa rotation (0 ou 90°) */
+/** Emprise au sol d'un carré (m) selon sa rotation (0, 90, 180 ou 270°, sens horaire) */
 export const empreinte = (longueurCm: number | null, largeurCm: number | null, rot: number): { w: number; d: number } => {
   const l = (longueurCm ?? 120) / 100, w = (largeurCm ?? 120) / 100;
-  return rot === 90 ? { w, d: l } : { w: l, d: w };
+  return rot % 180 === 90 ? { w, d: l } : { w: l, d: w };
 };
 
 export type Rect = { x: number; y: number; w: number; d: number };

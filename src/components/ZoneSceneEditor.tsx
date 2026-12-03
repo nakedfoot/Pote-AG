@@ -64,7 +64,7 @@ export default function ZoneSceneEditor({ zoneId, zoneNom, sceneId, carres }: { 
     }
     setMsg({ ok: false, text: "Plus de place libre sur le terrain." });
   };
-  const pivoter = (c: CarreEditable) => maj(c.id, { rot: c.rot === 90 ? 0 : 90 });
+  const pivoter = (c: CarreEditable) => maj(c.id, { rot: (c.rot + 90) % 360 });
   const enregistrer = () =>
     start(async () => {
       const r = await saveSceneCarres(zoneId, JSON.stringify(items.map((c) => ({ id: c.id, x: c.x, y: c.y, rot: c.rot }))));
@@ -131,6 +131,12 @@ export default function ZoneSceneEditor({ zoneId, zoneNom, sceneId, carres }: { 
                 <g key={c.id} onPointerDown={(e) => debut(e, c)} className="cursor-grab active:cursor-grabbing">
                   <rect x={r.x} y={sy(r.y + r.d)} width={r.w} height={r.d} fill={ok ? "#8a5a30" : "#dc2626"} fillOpacity={0.85} stroke={choisi ? "#111" : ok ? "#3a210d" : "#7f1d1d"} strokeWidth={choisi ? 0.05 : 0.025} />
                   <rect x={r.x + 0.06} y={sy(r.y + r.d) + 0.06} width={Math.max(0, r.w - 0.12)} height={Math.max(0, r.d - 0.12)} fill="#5b3a1e" fillOpacity={0.9} pointerEvents="none" />
+                  {/* Trait jaune : côté « fond » du carré tel que dessiné dans la synthèse (suit la rotation) */}
+                  {(() => {
+                    const i = 0.04, [x0, x1, yt, yb] = [r.x + i, r.x + r.w - i, sy(r.y + r.d) + i, sy(r.y) - i];
+                    const [a, b, c2, d] = c.rot === 90 ? [x1, yt, x1, yb] : c.rot === 180 ? [x0, yb, x1, yb] : c.rot === 270 ? [x0, yt, x0, yb] : [x0, yt, x1, yt];
+                    return <line x1={a} y1={b} x2={c2} y2={d} stroke="#facc15" strokeWidth={0.06} strokeLinecap="round" pointerEvents="none" />;
+                  })()}
                   <text x={r.x + r.w / 2} y={sy(r.y + r.d / 2)} textAnchor="middle" dominantBaseline="middle" fontSize={Math.min(0.24, r.w / Math.max(4, c.nom.length) * 1.6)} fill="#fff" pointerEvents="none">{c.nom}</text>
                 </g>
               );
@@ -149,7 +155,7 @@ export default function ZoneSceneEditor({ zoneId, zoneNom, sceneId, carres }: { 
                 </div>
                 {!valide(selection) && <p className="text-xs text-red-600">Hors du terrain ou en collision.</p>}
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="btn-secondary" onClick={() => pivoter(selection)}>↻ Pivoter 90°</button>
+                  <button type="button" className="btn-secondary" onClick={() => pivoter(selection)}>↻ Pivoter de 90° (sens horaire)</button>
                   <button type="button" className="btn-secondary" onClick={() => { maj(selection.id, { x: null, y: null, rot: 0 }); setSel(null); }}>Retirer du plan</button>
                 </div>
               </div>
