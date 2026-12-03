@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { arroser } from "@/app/actions/garden";
 import AutoRefresh from "@/components/AutoRefresh";
+import CarresSynthese from "@/components/CarresSynthese";
 import ProchainesActions from "@/components/ProchainesActions";
 import ZonesIrrigation from "@/components/ZonesIrrigation";
 import { libelleQuand } from "@/lib/irrigation";
@@ -111,6 +112,8 @@ export default function SynthesePage() {
       </div>
 
       <ZonesIrrigation />
+
+      <CarresSynthese />
 
       <ProchainesActions />
 
