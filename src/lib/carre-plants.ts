@@ -1,8 +1,12 @@
 import { DEFAUT_CARRE_CM, EPAISSEUR_CM, HAUTEUR_DEFAUT_CM, UNITES_MAX_3D, dimsGrille, grilleUnites, tailleZoneDefaut, couleurFleur, couleurFruit, devinerType, estFruitier, estTypePlante, grille, type PlantDessin } from "./carres";
 import { derniereHauteur, listPlants } from "./queries";
 
-/** Plants de chaque carré, prêts à être dessinés (positions de la vue potager, hauteur mesurée ou 15 cm). */
-export function plantsParCarre(carres: { id: number; longueur_cm: number | null; largeur_cm: number | null }[]): Map<number, PlantDessin[]> {
+/**
+ * Plants de chaque carré, prêts à être dessinés (positions de la vue potager, hauteur mesurée ou 15 cm).
+ * `etale` : les plants jamais placés à la main se répartissent sur toute la surface de leur case de la grille automatique,
+ * au lieu d'un bloc serré à la maille de l'espacement.
+ */
+export function plantsParCarre(carres: { id: number; longueur_cm: number | null; largeur_cm: number | null }[], etale = false): Map<number, PlantDessin[]> {
   const parCarre = new Map<number, ReturnType<typeof listPlants>>();
   for (const p of listPlants()) {
     if (p.carre_id === null) continue;
@@ -13,7 +17,10 @@ export function plantsParCarre(carres: { id: number; longueur_cm: number | null;
     const c = carres.find((x) => x.id === carreId);
     // Plants jamais placés à la main : même grille automatique que dans la vue potager
     const sans = plants.filter((p) => p.plan_x === null || p.plan_y === null);
-    const auto = grille(sans.length, (c?.longueur_cm ?? DEFAUT_CARRE_CM) / (c?.largeur_cm ?? DEFAUT_CARRE_CM));
+    const ratio = (c?.longueur_cm ?? DEFAUT_CARRE_CM) / (c?.largeur_cm ?? DEFAUT_CARRE_CM);
+    const auto = grille(sans.length, ratio);
+    const colsAuto = Math.max(1, Math.ceil(Math.sqrt(sans.length * ratio)));
+    const rowsAuto = Math.ceil(sans.length / colsAuto);
     const solL = (c?.longueur_cm ?? DEFAUT_CARRE_CM) - 2 * EPAISSEUR_CM;
     const solW = (c?.largeur_cm ?? DEFAUT_CARRE_CM) - 2 * EPAISSEUR_CM;
     out.set(
@@ -38,7 +45,8 @@ export function plantsParCarre(carres: { id: number; longueur_cm: number | null;
         if (p.quantite <= 1 || type === "arbre" || type === "arbuste") return [{ ...base, x: cx, y: cy, espacement: p.espacement_cm }];
         const n = Math.min(p.quantite, UNITES_MAX_3D);
         const def = tailleZoneDefaut(p.quantite, p.espacement_cm, solL, solW);
-        const w = p.plan_w ?? def.w, h = p.plan_h ?? def.h;
+        const casePleine = etale && i >= 0 && p.plan_w === null;
+        const w = casePleine ? 0.9 / colsAuto : (p.plan_w ?? def.w), h = casePleine ? 0.9 / rowsAuto : (p.plan_h ?? def.h);
         const wCm = w * solL, hCm = h * solW;
         const { cols, rows } = dimsGrille(n, wCm, hCm);
         const maille = Math.min(wCm / cols, hCm / rows); // largeur disponible pour chaque unité

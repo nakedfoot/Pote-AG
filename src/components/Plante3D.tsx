@@ -136,11 +136,28 @@ function Ramure({
 function Arbre({ H, rand, uid, fruit, fleurs, ombreRamure }: { H: number; rand: () => number; uid: string; fruit: string | null; fleurs: string | null; ombreRamure?: boolean }) {
   const tw = Math.max(2, H * 0.06); // largeur du tronc à la base
   const yTronc = -H * 0.36; // sommet du tronc, où partent les branches
+  // Grands arbres : racines apparentes qui s'étalent en surface, de tailles variées (valeurs fixes : n'influent pas sur le feuillage)
+  const racines = H > 150
+    ? ([[-3.4, 0.1, 0.5], [-2.5, 0.5, 0.42], [-1.6, 0.85, 0.5], [-0.6, 1, 0.36], [0.5, 0.95, 0.4], [1.5, 0.8, 0.5], [2.6, 0.45, 0.42], [3.5, 0.12, 0.48], [-4.4, -0.1, 0.28], [4.3, 0.0, 0.3]] as const).map(([dx, dy, ep], i) => {
+        const sg = Math.sign(dx), len = Math.abs(dx) * tw, ex = dx * tw, ey = dy * tw * 0.55, e = tw * ep;
+        const sx = sg * tw * 0.45, sy = -tw * 0.7;
+        return (
+          <path
+            key={`r${i}`}
+            d={`M${sx},${sy - e * 0.5} Q${sx + sg * len * 0.35},${-tw * 0.35} ${ex},${ey} Q${sx + sg * len * 0.4},${tw * 0.25 + ey * 0.3} ${sx - sg * tw * 0.1},${sy + e * 1.2} Z`}
+            fill="#5b3b21" stroke="#2f1d0e" strokeOpacity={0.55} strokeWidth={0.5} strokeLinejoin="round"
+          />
+        );
+      })
+    : null;
   const tronc = (
-    <polygon
-      points={`${-tw * 0.95},0 ${-tw * 0.55},${-H * 0.1} ${-tw * 0.4},${yTronc} ${tw * 0.4},${yTronc} ${tw * 0.55},${-H * 0.1} ${tw * 0.95},0`}
-      fill={`url(#trunk${uid})`} stroke="#2f1d0e" strokeOpacity={0.5} strokeWidth={0.5}
-    />
+    <>
+      {racines}
+      <polygon
+        points={`${-tw * 0.95},0 ${-tw * 0.55},${-H * 0.1} ${-tw * 0.4},${yTronc} ${tw * 0.4},${yTronc} ${tw * 0.55},${-H * 0.1} ${tw * 0.95},0`}
+        fill={`url(#trunk${uid})`} stroke="#2f1d0e" strokeOpacity={0.5} strokeWidth={0.5}
+      />
+    </>
   );
   const departs: Depart[] = [
     [0, yTronc, (rand() - 0.5) * 0.2, H * 0.2, tw * 0.5, 3],

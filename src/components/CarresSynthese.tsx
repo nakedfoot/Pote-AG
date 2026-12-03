@@ -29,7 +29,7 @@ export default function CarresSynthese() {
   const carres = listCarres();
   if (carres.length === 0) return null;
   const plants = listPlants().filter((p) => p.carre_id !== null && p.statut !== "termine");
-  const dessins = plantsParCarre(carres);
+  const dessins = plantsParCarre(carres, true);
 
   const zones = listZones();
   const arrondi1 = (v: number) => String(Math.round(v * 10) / 10);

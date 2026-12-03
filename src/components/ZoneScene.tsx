@@ -19,6 +19,9 @@ const X0 = 30, YG = 720;
 const STROKE = { stroke: "#3a210d", strokeOpacity: 0.6, strokeWidth: 0.8, strokeLinejoin: "round" as const };
 
 type Pt = [number, number];
+type Box = { x0: number; y0: number; x1: number; y1: number };
+type Etiquette = { c: CarrePlace; cx: number; ay: number; lw: number; lh: number; legende: string; corps: Box };
+const croise = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 const pts = (a: Pt[]) => a.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
 const P = (x: number, y: number, z = 0): Pt => [X0 + (x + y * KX) * S, YG - (y * KY + z) * S];
 
@@ -106,6 +109,7 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
   // Éléments dessinés du plus lointain au plus proche (ordonnée du bord avant décroissante)
   type Item = { key: string; y: number; x: number; node: ReactNode };
   const items: Item[] = [];
+  const etiquettes: Etiquette[] = [];
   for (const [i, d] of scene.decor.entries()) {
     if (d.type === "cabanon") items.push({ key: `d${i}`, y: d.y0, x: d.x0, node: boite(d, `d${i}`) });
     else {
@@ -119,27 +123,46 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
   for (const c of carres) {
     const e = empreinte(c.longueur_cm, c.largeur_cm, c.rot);
     const [l, w] = c.rot === 90 ? [c.largeur_cm, c.longueur_cm] : [c.longueur_cm, c.largeur_cm];
-    const g = l && w ? geomCarre(l, w, c.hauteur_cm, c.pieds, c.plants, S / 100, KX, KY) : null;
+    // Carré pivoté de 90° (sens horaire vu du dessus) : x' = 1 − y, y' = x
+    const plants = c.rot === 90 ? c.plants.map((p) => ({ ...p, x: 1 - p.y, y: p.x })) : c.plants;
+    const g = l && w ? geomCarre(l, w, c.hauteur_cm, c.pieds, plants, S / 100, KX, KY) : null;
     const [ax, ay] = P(c.x, c.y);
     const cx = ax + (e.w * S) / 2;
     const legende = [c.sol ? `💧 ${c.sol}` : null, c.lumiere ? `☀️ ${c.lumiere}` : null].filter(Boolean).join("  ·  ");
     const lw = Math.max(c.nom.length * 7.2, legende.length * 6.2) + 16;
+    const lh = legende ? 34 : 20;
+    // Emprise du carré à l'écran (plants compris)
+    const corps: Box = g ? { x0: ax - g.x0, y0: ay - g.yg, x1: ax - g.x0 + g.W, y1: ay } : { x0: ax, y0: ay - 20, x1: ax + e.w * S, y1: ay };
+    etiquettes.push({ c, cx, ay, lw, lh, legende, corps });
     items.push({
       key: `c${c.id}`, y: c.y, x: c.x,
       node: (
         <g key={`c${c.id}`}>
           {g && (
-            <CarreGraphic longueur={l} largeur={w} hauteur={c.hauteur_cm} pieds={c.pieds} plants={c.plants} px={S / 100} cotes={false} sceneSol kx={KX} ky={KY}
+            <CarreGraphic longueur={l} largeur={w} hauteur={c.hauteur_cm} pieds={c.pieds} plants={plants} px={S / 100} cotes={false} sceneSol kx={KX} ky={KY}
               svgProps={{ x: ax - g.x0, y: ay - g.yg, width: g.W, height: g.H, overflow: "visible" }} />
           )}
-          <g transform={`translate(${cx.toFixed(1)} ${(ay + 8).toFixed(1)})`}>
-            <rect x={-lw / 2} y={0} width={lw} height={legende ? 34 : 20} rx={8} fill="#fff" fillOpacity={0.88} stroke="#000" strokeOpacity={0.15} />
-            <text x={0} y={14} textAnchor="middle" fontSize={12} fontWeight={600} fill="#1f2937">{c.nom}</text>
-            {legende && <text x={0} y={28} textAnchor="middle" fontSize={11} fill="#374151">{legende}</text>}
-          </g>
         </g>
       ),
     });
+  }
+  // Étiquettes : sous le carré si la place est libre, sinon décalées (plus bas, de côté, puis au-dessus) pour ne rien recouvrir
+  const obstacles: Box[] = [];
+  for (const d of scene.decor) if (d.type === "cabanon") obstacles.push({ x0: P(d.x0, d.y0)[0], y0: P(d.x0, d.y1, d.h)[1], x1: P(d.x1, d.y1)[0], y1: P(d.x0, d.y0)[1] });
+  const places: { e: Etiquette; box: Box; decale: boolean }[] = [];
+  for (const e of [...etiquettes].sort((a, b) => b.ay - a.ay)) {
+    const autres = etiquettes.filter((o) => o !== e).map((o) => o.corps);
+    const candidats: [number, number][] = [];
+    for (let k = 0; k < 8; k++) for (const dx of [0, -0.6, 0.6, -1.2, 1.2]) candidats.push([dx * e.lw, 8 + k * (e.lh + 4)]);
+    for (let k = 1; k < 4; k++) candidats.push([0, e.corps.y0 - e.ay - k * (e.lh + 4)]);
+    const libre = (b: Box) => b.x0 >= 0 && b.x1 <= vw && b.y0 >= 0 && b.y1 <= vh && ![...autres, ...obstacles, ...places.map((p) => p.box)].some((o) => croise(b, o));
+    let choix: Box | null = null, decale = false;
+    for (const [dx, dy] of candidats) {
+      const b: Box = { x0: e.cx + dx - e.lw / 2, y0: e.ay + dy, x1: e.cx + dx + e.lw / 2, y1: e.ay + dy + e.lh };
+      if (libre(b)) { choix = b; decale = dx !== 0 || dy !== 8; break; }
+    }
+    choix ??= { x0: e.cx - e.lw / 2, y0: e.ay + 8, x1: e.cx + e.lw / 2, y1: e.ay + 8 + e.lh };
+    places.push({ e, box: choix, decale });
   }
   items.sort((a, b) => b.y - a.y || a.x - b.x);
 
@@ -198,6 +221,16 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
       {scene.clotures.map((c, i) => panneau(c.a, c.b, c.h, c.a[0] === c.b[0], `cl${i}`))}
 
       {items.map((it) => it.node)}
+
+      {/* Étiquettes des carrés, au-dessus de tout */}
+      {places.map(({ e, box, decale }) => (
+        <g key={`e${e.c.id}`}>
+          {decale && <line x1={e.cx} y1={e.ay} x2={(box.x0 + box.x1) / 2} y2={box.y0 < e.ay ? box.y1 : box.y0} stroke="#000" strokeOpacity={0.35} strokeWidth={1} strokeDasharray="3 2" />}
+          <rect x={box.x0} y={box.y0} width={e.lw} height={e.lh} rx={8} fill="#fff" fillOpacity={0.92} stroke="#000" strokeOpacity={0.15} />
+          <text x={(box.x0 + box.x1) / 2} y={box.y0 + 14} textAnchor="middle" fontSize={12} fontWeight={600} fill="#1f2937">{e.c.nom}</text>
+          {e.legende && <text x={(box.x0 + box.x1) / 2} y={box.y0 + 28} textAnchor="middle" fontSize={11} fill="#374151">{e.legende}</text>}
+        </g>
+      ))}
     </svg>
   );
 }
