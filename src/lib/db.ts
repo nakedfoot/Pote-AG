@@ -220,6 +220,8 @@ const MIGRATIONS: string[] = [
   ALTER TABLE carre ADD COLUMN scene_rot INTEGER NOT NULL DEFAULT 0;
   UPDATE zone SET scene = 'jardin-derriere' WHERE lower(nom) LIKE 'jardin derri%re';
   `,
+  // v18 : plan « jardin devant »
+  `UPDATE zone SET scene = 'jardin-devant' WHERE scene IS NULL AND (lower(nom) LIKE 'jardin devant' OR lower(nom) LIKE 'jardin de devant');`,
 ];
 
 const g = globalThis as unknown as { __db?: DatabaseSync };

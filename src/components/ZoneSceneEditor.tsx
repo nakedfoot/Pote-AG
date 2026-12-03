@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { saveSceneCarres } from "@/app/actions/scene";
-import { dansTerrain, empreinte, enCollision, getScene, largeurScene, type Rect } from "@/lib/plans";
+import { dansTerrain, empreinte, enCollision, getScene, largeurScene, largeurTotale, type Rect } from "@/lib/plans";
 
 export type CarreEditable = { id: number; nom: string; longueur_cm: number | null; largeur_cm: number | null; x: number | null; y: number | null; rot: number };
 
@@ -77,10 +77,11 @@ export default function ZoneSceneEditor({ zoneId, zoneNom, sceneId, carres }: { 
   const sx = (x: number) => x, sy = (y: number) => YL - y;
   const poly = (pts: [number, number][]) => pts.map(([x, y]) => `${sx(x).toFixed(3)},${sy(y).toFixed(3)}`).join(" ");
   const nTerr = 30;
+  const XT = scene.terrasse.x1 ?? LARG, LT = largeurTotale(scene);
   const terrasse: [number, number][] = [[scene.terrasse.x0, 0], ...Array.from({ length: nTerr + 1 }, (_, i) => {
     const t = i / nTerr;
-    return [scene.terrasse.x0 + t * (LARG - scene.terrasse.x0), scene.terrasse.profondeur(t)] as [number, number];
-  }), [LARG, 0]];
+    return [scene.terrasse.x0 + t * (XT - scene.terrasse.x0), scene.terrasse.profondeur(t)] as [number, number];
+  }), [XT, 0]];
 
   return (
     <div className="space-y-4">
@@ -94,7 +95,7 @@ export default function ZoneSceneEditor({ zoneId, zoneNom, sceneId, carres }: { 
         <div className="card p-2">
           <svg
             ref={svg}
-            viewBox={`${-marge} ${-marge} ${LARG + 2 * marge} ${YL + 2 * marge}`}
+            viewBox={`${-marge} ${-marge} ${LT + 2 * marge} ${YL + 2 * marge}`}
             className="w-full touch-none select-none"
             onPointerMove={bouge}
             onPointerUp={() => (drag.current = null)}
@@ -102,11 +103,12 @@ export default function ZoneSceneEditor({ zoneId, zoneNom, sceneId, carres }: { 
             onPointerDown={(e) => e.target === e.currentTarget && setSel(null)}
           >
             <polygon points={poly(scene.polygone)} fill="#cfe8bd" stroke="#4d7a37" strokeWidth={0.04} />
+            {scene.allee && <polygon points={poly([[scene.allee.x0, 0], [scene.allee.x1, 0], [scene.allee.x1, scene.allee.y1], [scene.allee.x0, scene.allee.y1]])} fill="#d9d2c2" stroke="#9b9382" strokeWidth={0.02} />}
             <polygon points={poly(terrasse)} fill="#d9d2c2" stroke="#9b9382" strokeWidth={0.02} />
             {/* grille d'un mètre */}
             {Array.from({ length: Math.ceil(LARG) }, (_, i) => <line key={`gx${i}`} x1={i + 1} x2={i + 1} y1={sy(0)} y2={sy(YL)} stroke="#000" strokeOpacity={0.06} strokeWidth={0.01} />)}
             {Array.from({ length: Math.ceil(YL) }, (_, i) => <line key={`gy${i}`} y1={sy(i + 1)} y2={sy(i + 1)} x1={0} x2={LARG} stroke="#000" strokeOpacity={0.06} strokeWidth={0.01} />)}
-            {scene.clotures.map((c, i) => <line key={i} x1={sx(c.a[0])} y1={sy(c.a[1])} x2={sx(c.b[0])} y2={sy(c.b[1])} stroke="#8a5a30" strokeWidth={0.1} />)}
+            {scene.clotures.map((c, i) => <line key={i} x1={sx(c.a[0])} y1={sy(c.a[1])} x2={sx(c.b[0])} y2={sy(c.b[1])} stroke={c.h > 0 ? "#8a5a30" : "#8d99a6"} strokeWidth={0.1} />)}
             {scene.decor.map((d, i) =>
               d.type === "cabanon" ? (
                 <g key={i}>

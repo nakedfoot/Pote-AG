@@ -13,10 +13,12 @@ export type Scene = {
   nom: string;
   /** Sommets du terrain, sens horaire en vue du dessus */
   polygone: [number, number][];
-  /** Hauteur des clôtures (m) : ouest et nord */
-  clotures: { a: [number, number]; b: [number, number]; h: number }[];
-  /** Terrasse (au sol) : fonction de la largeur du jardin */
-  terrasse: { x0: number; profondeur: (t: number) => number };
+  /** Clôtures : `h` = hauteur de la palissade en bois (0 = aucune), posée sur un muret de hauteur `mur` (m) */
+  clotures: { a: [number, number]; b: [number, number]; h: number; mur?: number }[];
+  /** Terrasse (au sol) de x0 à x1 (défaut : largeur du terrain) ; profondeur en fonction de t ∈ [0, 1] */
+  terrasse: { x0: number; x1?: number; profondeur: (t: number) => number };
+  /** Allée en béton le long du terrain (hors terrain : on n'y place pas de carré) */
+  allee?: { x0: number; x1: number; y1: number };
   decor: Decor[];
 };
 
@@ -39,7 +41,21 @@ const JARDIN_DERRIERE: Scene = {
   ],
 };
 
-export const SCENES: Record<string, Scene> = { [JARDIN_DERRIERE.id]: JARDIN_DERRIERE };
+/** Jardin devant : muret de 40 cm à l'ouest, muret de 40 cm surmonté d'une palissade bois de 1,30 m au fond, allée en béton de 1 m à l'est, terrasse en béton. */
+const JARDIN_DEVANT: Scene = {
+  id: "jardin-devant",
+  nom: "Jardin devant",
+  polygone: [[0, 0], [7.27, 0], [7.27, 8.57], [0, 8.57]],
+  clotures: [
+    { a: [0, 0], b: [0, 8.57], h: 0, mur: 0.4 },
+    { a: [0, 8.57], b: [7.27, 8.57], h: 1.3, mur: 0.4 },
+  ],
+  terrasse: { x0: 0, x1: 8.27, profondeur: () => 1.8 },
+  allee: { x0: 7.27, x1: 8.27, y1: 8.57 },
+  decor: [],
+};
+
+export const SCENES: Record<string, Scene> = { [JARDIN_DERRIERE.id]: JARDIN_DERRIERE, [JARDIN_DEVANT.id]: JARDIN_DEVANT };
 export const getScene = (id: string | null | undefined): Scene | null => (id && SCENES[id]) || null;
 
 /** Ordonnée du bord nord du terrain à l'abscisse x */
@@ -48,6 +64,8 @@ export function yNord(s: Scene, x: number): number {
   return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
 }
 export const largeurScene = (s: Scene) => s.polygone[1][0];
+/** Largeur totale à dessiner (terrain + allée) */
+export const largeurTotale = (s: Scene) => Math.max(largeurScene(s), s.allee?.x1 ?? 0, s.terrasse.x1 ?? 0);
 /** Emprise au sol d'un carré (m) selon sa rotation (0, 90, 180 ou 270°, sens horaire) */
 export const empreinte = (longueurCm: number | null, largeurCm: number | null, rot: number): { w: number; d: number } => {
   const l = (longueurCm ?? 120) / 100, w = (largeurCm ?? 120) / 100;

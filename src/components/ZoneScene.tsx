@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import CarreGraphic, { geomCarre } from "@/components/CarreGraphic";
 import Plante3D from "@/components/Plante3D";
 import type { PlantDessin } from "@/lib/carres";
-import { empreinte, largeurScene, type Decor, type Scene } from "@/lib/plans";
+import { empreinte, largeurScene, largeurTotale, type Decor, type Scene } from "@/lib/plans";
 
 /** Carré placé dans la scène (position et rotation en m / degrés), avec les relevés à afficher sous lui. */
 export type CarrePlace = {
@@ -15,7 +15,7 @@ export type CarrePlace = {
 // Projection oblique de la scène (face avant à l'échelle, profondeur vers le haut à droite)
 const KX = 0.6, KY = 0.38;
 const S = 70; // px par m
-const X0 = 30, YG = 720;
+const X0 = 30;
 const STROKE = { stroke: "#3a210d", strokeOpacity: 0.6, strokeWidth: 0.8, strokeLinejoin: "round" as const };
 
 type Pt = [number, number];
@@ -23,7 +23,6 @@ type Box = { x0: number; y0: number; x1: number; y1: number };
 type Etiquette = { c: CarrePlace; cx: number; ay: number; lw: number; lh: number; legende: string; corps: Box };
 const croise = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 const pts = (a: Pt[]) => a.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-const P = (x: number, y: number, z = 0): Pt => [X0 + (x + y * KX) * S, YG - (y * KY + z) * S];
 
 /**
  * Vue isométrique d'une zone : décor fixe du plan (terrain, clôtures, cabanons, arbre, terrasse) et carrés posés dessus,
@@ -31,10 +30,20 @@ const P = (x: number, y: number, z = 0): Pt => [X0 + (x + y * KX) * S, YG - (y *
  */
 export default function ZoneScene({ scene, carres, className = "w-full" }: { scene: Scene; carres: CarrePlace[]; className?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  // Hauteur dessinée au-dessus du sol : clôtures, cabanons, arbres (les carrés restent plus bas) ; la ligne de sol YG s'en déduit
+  const haut = Math.max(
+    1,
+    ...scene.clotures.map((c) => Math.max(c.a[1], c.b[1]) * KY + (c.mur ?? 0) + c.h),
+    ...scene.decor.map((d) => (d.type === "cabanon" ? d.y1 * KY + d.h : d.y * KY + d.h)),
+    ...scene.polygone.map(([, y]) => y * KY + 1.5),
+  );
+  const YG = Math.ceil(haut * S) + 40;
+  const P = (x: number, y: number, z = 0): Pt => [X0 + (x + y * KX) * S, YG - (y * KY + z) * S];
   const f = (n: string) => `url(#${n}${uid})`;
   const LARG = largeurScene(scene);
   const YL = scene.polygone[3][1];
-  const maxX = P(LARG, 0)[0] > P(LARG, scene.polygone[2][1])[0] ? P(LARG, 0)[0] : P(LARG, scene.polygone[2][1])[0];
+  const LT = largeurTotale(scene), XT = scene.terrasse.x1 ?? LARG;
+  const maxX = Math.max(P(LT, 0)[0], P(LT, scene.allee?.y1 ?? scene.polygone[2][1])[0]);
   const vw = Math.max(maxX, P(0, YL)[0]) + 40, vh = YG + 50;
 
   const palette = {
@@ -79,31 +88,58 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
     );
   };
 
-  const panneau = (a: [number, number], b: [number, number], h: number, cote: boolean, key: string): ReactNode => {
+  const panneau = (a: [number, number], b: [number, number], h: number, mur: number, cote: boolean, key: string): ReactNode => {
     const [x0, y0] = a, [x1, y1] = b;
-    const face: Pt[] = [P(x0, y0), P(x1, y1), P(x1, y1, h), P(x0, y0, h)];
     const L = Math.hypot(x1 - x0, y1 - y0);
+    // Muret : face visible côté jardin, avec une tablette en béton sur le dessus quand il n'y a pas de palissade
+    const ep = 0.2;
+    const [mx0, my0, mx1, my1] = cote ? [x0 + ep, y0, x1 + ep, y1] : [x0, y0, x1, y1];
+    const murFace: Pt[] = [P(mx0, my0), P(mx1, my1), P(mx1, my1, mur), P(mx0, my0, mur)];
+    const murTop: Pt[] = [P(x0, y0, mur), P(x0 + ep, y0, mur), P(x1 + ep, y1, mur), P(x1, y1, mur)];
+    const face: Pt[] = [P(x0, y0, mur), P(x1, y1, mur), P(x1, y1, mur + h), P(x0, y0, mur + h)];
     return (
       <g key={key}>
-        <polygon points={pts(face)} fill={f(cote ? "clotCote" : "clot")} />
-        <polygon points={pts(face)} fill="#fff" filter={f("grainV")} />
-        {Array.from({ length: Math.round(L / 0.14) - 1 }, (_, i) => {
-          const t = ((i + 1) * 0.14) / L, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-          return <line key={i} x1={P(x, y)[0]} y1={P(x, y)[1]} x2={P(x, y, h)[0]} y2={P(x, y, h)[1]} stroke="#4a2c12" strokeOpacity={0.35} strokeWidth={0.6} />;
-        })}
-        {[0.35, h - 0.35].map((z) => <line key={z} x1={P(x0, y0, z)[0]} y1={P(x0, y0, z)[1]} x2={P(x1, y1, z)[0]} y2={P(x1, y1, z)[1]} stroke="#3a210d" strokeOpacity={0.5} strokeWidth={2.2} />)}
-        <polygon points={pts(face)} fill="none" {...STROKE} />
-        {[[x0, y0], [x1, y1]].map(([x, y], i) => <line key={i} x1={P(x, y)[0]} y1={P(x, y)[1]} x2={P(x, y, h + 0.1)[0]} y2={P(x, y, h + 0.1)[1]} stroke="#6b4423" strokeWidth={5} />)}
+        {mur > 0 && (
+          <>
+            <polygon points={pts(murFace)} fill={f(cote ? "murCote" : "mur")} />
+            <polygon points={pts(murFace)} fill="#fff" filter={f("dalle")} opacity={0.5} />
+            {Array.from({ length: Math.round(L / 0.5) - 1 }, (_, i) => {
+              const t = ((i + 1) * 0.5) / L, x = mx0 + (mx1 - mx0) * t, y = my0 + (my1 - my0) * t;
+              return <line key={i} x1={P(x, y)[0]} y1={P(x, y)[1]} x2={P(x, y, mur)[0]} y2={P(x, y, mur)[1]} stroke="#6f685a" strokeOpacity={0.3} strokeWidth={0.6} />;
+            })}
+            <polygon points={pts(murFace)} fill="none" stroke="#6f685a" strokeOpacity={0.7} strokeWidth={0.8} strokeLinejoin="round" />
+            {cote && h === 0 && (
+              <>
+                <polygon points={pts(murTop)} fill="#d9d2c2" />
+                <polygon points={pts(murTop)} fill="none" stroke="#6f685a" strokeOpacity={0.7} strokeWidth={0.8} strokeLinejoin="round" />
+              </>
+            )}
+          </>
+        )}
+        {h > 0 && (
+          <>
+            <polygon points={pts(face)} fill={f(cote ? "clotCote" : "clot")} />
+            <polygon points={pts(face)} fill="#fff" filter={f("grainV")} />
+            {Array.from({ length: Math.round(L / 0.14) - 1 }, (_, i) => {
+              const t = ((i + 1) * 0.14) / L, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+              return <line key={i} x1={P(x, y, mur)[0]} y1={P(x, y, mur)[1]} x2={P(x, y, mur + h)[0]} y2={P(x, y, mur + h)[1]} stroke="#4a2c12" strokeOpacity={0.35} strokeWidth={0.6} />;
+            })}
+            {[0.35, h - 0.35].map((z) => <line key={z} x1={P(x0, y0, mur + z)[0]} y1={P(x0, y0, mur + z)[1]} x2={P(x1, y1, mur + z)[0]} y2={P(x1, y1, mur + z)[1]} stroke="#3a210d" strokeOpacity={0.5} strokeWidth={2.2} />)}
+            <polygon points={pts(face)} fill="none" {...STROKE} />
+            {[[x0, y0], [x1, y1]].map(([x, y], i) => <line key={i} x1={P(x, y, mur)[0]} y1={P(x, y, mur)[1]} x2={P(x, y, mur + h + 0.1)[0]} y2={P(x, y, mur + h + 0.1)[1]} stroke="#6b4423" strokeWidth={5} />)}
+          </>
+        )}
       </g>
     );
   };
 
   // Terrasse
   const terr: Pt[] = Array.from({ length: 31 }, (_, i) => {
-    const t = i / 30, x = scene.terrasse.x0 + t * (LARG - scene.terrasse.x0);
+    const t = i / 30, x = scene.terrasse.x0 + t * (XT - scene.terrasse.x0);
     return P(x, scene.terrasse.profondeur(t));
   });
-  const terrasse: Pt[] = [P(scene.terrasse.x0, 0), ...terr, P(LARG, 0)];
+  const terrasse: Pt[] = [P(scene.terrasse.x0, 0), ...terr, P(XT, 0)];
+  const allee: Pt[] | null = scene.allee ? [P(scene.allee.x0, 0), P(scene.allee.x1, 0), P(scene.allee.x1, scene.allee.y1), P(scene.allee.x0, scene.allee.y1)] : null;
   const sol: Pt[] = scene.polygone.map(([x, y]) => P(x, y));
 
   // Éléments dessinés du plus lointain au plus proche (ordonnée du bord avant décroissante)
@@ -199,6 +235,8 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
         <linearGradient id={`bleu${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3f7f9e" /><stop offset="1" stopColor="#2d6682" /></linearGradient>
         <linearGradient id={`bleuCote${uid}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#2d6682" /><stop offset="1" stopColor="#204c62" /></linearGradient>
         <linearGradient id={`bleuDessus${uid}`} x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#5a97b4" /><stop offset="1" stopColor="#3f7f9e" /></linearGradient>
+        <linearGradient id={`mur${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#cfc8bb" /><stop offset="1" stopColor="#b3ab9c" /></linearGradient>
+        <linearGradient id={`murCote${uid}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#b9b1a2" /><stop offset="1" stopColor="#9d9585" /></linearGradient>
         <linearGradient id={`clot${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#cf9a5c" /><stop offset="1" stopColor="#a97440" /></linearGradient>
         <linearGradient id={`clotCote${uid}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#a8703a" /><stop offset="1" stopColor="#8a5a30" /></linearGradient>
         <radialGradient id={`leafL${uid}`} cx="0.35" cy="0.3" r="0.8"><stop offset="0" stopColor="#8ed45a" /><stop offset="1" stopColor="#3f8f2e" /></radialGradient>
@@ -210,18 +248,28 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
       <polygon points={pts(sol)} fill="#6aa84f" />
       <polygon points={pts(sol)} fill="#fff" filter={f("herbe")} opacity={0.55} />
       <polygon points={pts(sol)} fill="none" stroke="#2f5b22" strokeOpacity={0.5} />
+      {allee && (
+        <>
+          <polygon points={pts(allee)} fill="#c9c0ae" />
+          <polygon points={pts(allee)} fill="#fff" filter={f("dalle")} opacity={0.8} />
+          <polygon points={pts(allee)} fill="none" stroke="#7d7566" strokeWidth={1.1} />
+          {Array.from({ length: Math.ceil(scene.allee!.y1) - 1 }, (_, i) => (
+            <line key={i} x1={P(scene.allee!.x0, i + 1)[0]} y1={P(scene.allee!.x0, i + 1)[1]} x2={P(scene.allee!.x1, i + 1)[0]} y2={P(scene.allee!.x1, i + 1)[1]} stroke="#7d7566" strokeOpacity={0.35} strokeWidth={0.7} />
+          ))}
+        </>
+      )}
       <polygon points={pts(terrasse)} fill="#c9c0ae" />
       <polygon points={pts(terrasse)} fill="#fff" filter={f("dalle")} opacity={0.8} />
       <polygon points={pts(terrasse)} fill="none" stroke="#7d7566" strokeWidth={1.1} />
-      {Array.from({ length: 16 }, (_, i) => {
+      {Array.from({ length: 20 }, (_, i) => {
         const x = scene.terrasse.x0 + (i + 1) * 0.6;
-        if (x > LARG) return null;
-        const t = (x - scene.terrasse.x0) / (LARG - scene.terrasse.x0);
+        if (x >= XT) return null;
+        const t = (x - scene.terrasse.x0) / (XT - scene.terrasse.x0);
         return <line key={i} x1={P(x, 0)[0]} y1={P(x, 0)[1]} x2={P(x, scene.terrasse.profondeur(t))[0]} y2={P(x, scene.terrasse.profondeur(t))[1]} stroke="#7d7566" strokeOpacity={0.35} strokeWidth={0.7} />;
       })}
 
       {/* Clôtures du fond (ouest vu de l'intérieur, nord) ; le côté est reste ouvert */}
-      {scene.clotures.map((c, i) => panneau(c.a, c.b, c.h, c.a[0] === c.b[0], `cl${i}`))}
+      {scene.clotures.map((c, i) => panneau(c.a, c.b, c.h, c.mur ?? 0, c.a[0] === c.b[0], `cl${i}`))}
 
       {items.map((it) => it.node)}
 
