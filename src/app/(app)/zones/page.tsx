@@ -2,6 +2,7 @@ import Link from "next/link";
 import { deleteZone, saveZone } from "@/app/actions/garden";
 import CarreGraphic from "@/components/CarreGraphic";
 import Zoomable from "@/components/Zoomable";
+import ZoneVueIso from "@/components/ZoneVueIso";
 import { formatDimensions } from "@/lib/carres";
 import { plantsParCarre } from "@/lib/carre-plants";
 import { SCENES } from "@/lib/plans";
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function ZonesPage() {
   const zones = listZones();
   const carres = listCarres();
-  const plants = plantsParCarre(carres);
+  const plants = plantsParCarre(carres, true);
   return (
     <div className="max-w-6xl space-y-6">
       <h1 className="text-2xl font-semibold">📍 Zones</h1>
@@ -59,6 +60,18 @@ export default async function ZonesPage() {
                 <button className="btn-secondary">Appliquer</button>
                 {z.scene && <Link href={`/zones/${z.id}/plan`} className="btn">📐 Placer les carrés</Link>}
               </form>
+
+              {z.scene && (
+                <details className="group rounded-lg border border-border">
+                  <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium">
+                    <span aria-hidden className="inline-block transition-transform group-open:rotate-90">▶</span>
+                    🗺️ Vue isométrique
+                    <span className="ml-auto text-xs font-normal text-muted group-open:hidden">Afficher</span>
+                    <span className="ml-auto hidden text-xs font-normal text-muted group-open:inline">Masquer</span>
+                  </summary>
+                  <div className="border-t border-border p-2"><ZoneVueIso zone={z} carres={carres} dessins={plants} /></div>
+                </details>
+              )}
 
               <p className="text-xs text-muted">
                 {mine.length} carré(s) · {mine.reduce((n, c) => n + c.nb_plants, 0)} plant(s)
