@@ -2,6 +2,7 @@ import Link from "next/link";
 import { arroser } from "@/app/actions/garden";
 import AutoRefresh from "@/components/AutoRefresh";
 import CarresSynthese from "@/components/CarresSynthese";
+import KpiModal, { type LigneKpi } from "@/components/KpiModal";
 import ProchainesActions from "@/components/ProchainesActions";
 import ZonesIrrigation from "@/components/ZonesIrrigation";
 import { libelleQuand } from "@/lib/irrigation";
@@ -18,16 +19,10 @@ const SANS_CAPTEUR_JOURS = 3;
 
 type Item = { p: PlantRow; s: PlantStatus };
 
-function Kpi({ icone, valeur, label, alerte }: { icone: string; valeur: number; label: string; alerte?: boolean }) {
-  return (
-    <div className={`card flex items-center gap-3 ${alerte && valeur > 0 ? "border-amber-400" : ""}`}>
-      <span className="text-3xl" aria-hidden>{icone}</span>
-      <div>
-        <div className="text-2xl font-semibold leading-none">{valeur}</div>
-        <div className="mt-1 text-xs text-muted">{label}</div>
-      </div>
-    </div>
-  );
+function ilYa(ts: number | null) {
+  if (ts === null) return "aucune mesure";
+  const min = Math.round((Date.now() - ts) / 60000);
+  return min < 60 ? `il y a ${min} min` : min < 2880 ? `il y a ${Math.round(min / 60)} h` : `il y a ${Math.round(min / 1440)} j`;
 }
 
 function dernierTexte(s: PlantStatus) {
@@ -76,12 +71,47 @@ export default function SynthesePage() {
     .filter((i) => i.j === null || i.j >= SANS_CAPTEUR_JOURS)
     .sort((a, b) => (b.j ?? 9999) - (a.j ?? 9999));
 
-  const surveiller = items.filter(({ s }) => s.pire === "bas" || s.pire === "haut" || s.batterieBasse).length;
   // Capteurs qui ne communiquent plus (dernière mesure de plus de 3 h, ou aucune)
   const muets = new Set(
     items.flatMap(({ s }) => s.mesures).filter((m) => estPerime(m.ts)).map((m) => m.capteur),
   ).size;
   const recoltes = items.flatMap(({ p, s }) => rappelsDuPlant(p, s)).filter((r) => r.type === "recolte" || r.type === "recolte_retard").length;
+
+  // Détail de chaque KPI (affiché dans la fenêtre modale)
+  const lieu = (p: PlantRow) => `📍 ${p.zone_nom ?? "Non affecté"} · 🟩 ${p.carre_nom ?? "—"}`;
+  const nomPlant = (p: PlantRow) => (p.variete ? `${p.nom} · ${p.variete}` : p.nom);
+  const lignesSuivis: LigneKpi[] = items.map(({ p }) => ({ href: `/plants/${p.id}`, titre: nomPlant(p), sous: lieu(p) }));
+  const lignesSecs: LigneKpi[] = secs.map(({ p, sol }) => ({
+    href: `/plants/${p.id}`, titre: nomPlant(p), sous: lieu(p),
+    detail: `${METRICS.hum_sol.icone} ${sol?.valeur ?? "—"} ${METRICS.hum_sol.unite}${p.hum_sol_min != null ? ` (min ${p.hum_sol_min})` : ""}`,
+  }));
+  const lignesSansCapteur: LigneKpi[] = sansCapteur.map(({ p, j }) => ({
+    href: `/plants/${p.id}`, titre: nomPlant(p), sous: lieu(p), detail: j === null ? "jamais arrosé" : `${j} jours sans eau`,
+  }));
+  const lignesSurveiller: LigneKpi[] = items
+    .filter(({ s }) => s.pire === "bas" || s.pire === "haut" || s.batterieBasse)
+    .map(({ p, s }) => ({
+      href: `/plants/${p.id}`, titre: nomPlant(p), sous: lieu(p),
+      detail: [
+        ...s.mesures.filter((m) => m.etat === "bas" || m.etat === "haut").map((m) => `${METRICS[m.metrique].icone} ${m.valeur ?? "—"} ${METRICS[m.metrique].unite} (${m.etat === "bas" ? "trop bas" : "trop haut"})`),
+        ...(s.batterieBasse ? ["🪫 batterie faible"] : []),
+      ].join(" · "),
+    }));
+  const mutsParCapteur = new Map<string, { ts: number | null; plants: Set<string> }>();
+  for (const { p, s } of items) {
+    for (const m of s.mesures.filter((x) => estPerime(x.ts))) {
+      const e = mutsParCapteur.get(m.capteur) ?? { ts: null, plants: new Set<string>() };
+      e.ts = Math.max(e.ts ?? 0, m.ts ?? 0) || null;
+      e.plants.add(p.nom);
+      mutsParCapteur.set(m.capteur, e);
+    }
+  }
+  const lignesMuets: LigneKpi[] = [...mutsParCapteur].map(([capteur, e]) => ({
+    titre: capteur, sous: `🌱 ${[...e.plants].join(", ")}`, detail: `dernière mesure : ${ilYa(e.ts)}`,
+  }));
+  const lignesRecoltes: LigneKpi[] = items
+    .flatMap(({ p, s }) => rappelsDuPlant(p, s).filter((r) => r.type === "recolte" || r.type === "recolte_retard").map((r) => ({ p, r })))
+    .map(({ p, r }) => ({ href: `/plants/${p.id}`, titre: nomPlant(p), sous: lieu(p), detail: r.message }));
 
   const previsions = listPrevisions();
   const fuseau = getIrrigationSettings().fuseau;
@@ -103,12 +133,12 @@ export default function SynthesePage() {
       <h1 className="text-2xl font-semibold">📊 Synthèse</h1>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-        <Kpi icone="🌱" valeur={items.length} label="plants suivis" />
-        <Kpi icone="💧" valeur={secs.length} label="sol trop sec (capteur)" alerte />
-        <Kpi icone="🚿" valeur={sansCapteur.length} label={`sans capteur, arrosage ≥ ${SANS_CAPTEUR_JOURS} j`} alerte />
-        <Kpi icone="⚠️" valeur={surveiller} label="à surveiller" alerte />
-        <Kpi icone="📡" valeur={muets} label="capteur(s) sans communication" alerte />
-        <Kpi icone="🧺" valeur={recoltes} label="récoltes proches" />
+        <KpiModal icone="🌱" valeur={items.length} label="plants suivis" titre="Plants suivis" lignes={lignesSuivis} vide="Aucun plant planté." />
+        <KpiModal icone="💧" valeur={secs.length} label="sol trop sec (capteur)" alerte titre="Sol trop sec (capteur)" lignes={lignesSecs} vide="Aucun plant n'a soif d'après les capteurs 🎉" />
+        <KpiModal icone="🚿" valeur={sansCapteur.length} label={`sans capteur, arrosage ≥ ${SANS_CAPTEUR_JOURS} j`} alerte titre={`Sans capteur, arrosage ≥ ${SANS_CAPTEUR_JOURS} j`} lignes={lignesSansCapteur} />
+        <KpiModal icone="⚠️" valeur={lignesSurveiller.length} label="à surveiller" alerte titre="À surveiller" lignes={lignesSurveiller} />
+        <KpiModal icone="📡" valeur={muets} label="capteur(s) sans communication" alerte titre="Capteurs sans communication" lignes={lignesMuets} />
+        <KpiModal icone="🧺" valeur={recoltes} label="récoltes proches" titre="Récoltes proches" lignes={lignesRecoltes} vide="Aucune récolte proche." />
       </div>
 
       <ZonesIrrigation />
