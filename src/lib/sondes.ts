@@ -23,6 +23,9 @@ export type Sonde = {
 
 const TECHNIQUES = new Set(["battery", "linkquality", "voltage"]);
 
+/** Réglages de la sonde (étalonnage, seuils d'alerte, fréquence d'échantillonnage) : pas des mesures. */
+const REGLAGES = /calibration|warning|sampling/i;
+
 const CONNUS: Record<string, { label: string; icone: string; unite: string }> = {
   soil_moisture: { label: "Humidité du sol", icone: "💧", unite: "%" },
   temperature: { label: "Température", icone: "🌡️", unite: "°C" },
@@ -41,7 +44,7 @@ function infoChamp(champ: string, unites: Map<string, string | null>) {
   return { label: champ.replace(/_/g, " "), icone: "📈", unite: unites.get(champ) ?? "" };
 }
 
-/** Une entrée par sonde (appareil Zigbee2MQTT non commutable, associé à un plant ou ayant déjà émis des mesures). */
+/** Une entrée par sonde (appareil Zigbee2MQTT non commutable, associé à au moins un plant). */
 export function listSondes(): Sonde[] {
   const rows = all<{ id: number; friendly_name: string; modele: string | null; champs: string; dernier_contact: string | null }>(
     "SELECT id, friendly_name, modele, champs, dernier_contact FROM capteur WHERE commutable = 0 ORDER BY friendly_name",
@@ -55,12 +58,12 @@ export function listSondes(): Sonde[] {
        WHERE pc.capteur_id = ? ORDER BY p.nom`,
       r.id,
     );
-    if (!live && lies.length === 0) continue;
+    if (lies.length === 0) continue; // seulement les sondes paramétrées sur des plants
 
     let declares: { champ: string; unite: string | null }[] = [];
     try { declares = JSON.parse(r.champs || "[]"); } catch { /* champs illisibles : on se rabat sur le direct */ }
     const unites = new Map(declares.map((c) => [c.champ, c.unite]));
-    const noms = new Set([...declares.map((c) => c.champ), ...Object.keys(live?.values ?? {})].filter((c) => !TECHNIQUES.has(c)));
+    const noms = new Set([...declares.map((c) => c.champ), ...Object.keys(live?.values ?? {})].filter((c) => !TECHNIQUES.has(c) && !REGLAGES.test(c)));
     const champs: ChampSonde[] = [...noms]
       .filter((c) => typeof live?.values[c] === "number")
       .map((c) => ({ champ: c, ...infoChamp(c, unites), valeur: live!.values[c] }));
