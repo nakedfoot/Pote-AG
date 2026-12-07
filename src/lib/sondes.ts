@@ -1,0 +1,84 @@
+import { all } from "./db";
+import { getLive } from "./live";
+import { METRICS, Z2M_FIELD_HINTS, type MetricKey } from "./metrics";
+import { STALE_MS } from "./queries";
+
+export type ChampSonde = { champ: string; label: string; icone: string; unite: string; valeur: number };
+
+export type Sonde = {
+  id: number;
+  nom: string;
+  modele: string | null;
+  /** Dernier message Zigbee2MQTT reçu (mémoire), sinon dernier contact enregistré. */
+  ts: number | null;
+  perime: boolean;
+  batterie: number | null;
+  signal: number | null;
+  tension: number | null;
+  /** Mesures (hors batterie / signal / tension), telles que remontées par Zigbee2MQTT. */
+  champs: ChampSonde[];
+  carres: string[];
+  plants: string[];
+};
+
+const TECHNIQUES = new Set(["battery", "linkquality", "voltage"]);
+
+const CONNUS: Record<string, { label: string; icone: string; unite: string }> = {
+  soil_moisture: { label: "Humidité du sol", icone: "💧", unite: "%" },
+  temperature: { label: "Température", icone: "🌡️", unite: "°C" },
+  humidity: { label: "Humidité de l'air", icone: "💨", unite: "%" },
+  illuminance: { label: "Luminosité", icone: "☀️", unite: "lx" },
+  illuminance_lux: { label: "Luminosité", icone: "☀️", unite: "lx" },
+  soil_fertility: { label: "Fertilité", icone: "🧪", unite: "µS/cm" },
+  pressure: { label: "Pression", icone: "🧭", unite: "hPa" },
+};
+
+function infoChamp(champ: string, unites: Map<string, string | null>) {
+  const connu = CONNUS[champ];
+  if (connu) return { ...connu, unite: unites.get(champ) ?? connu.unite };
+  const metrique = (Object.keys(Z2M_FIELD_HINTS) as MetricKey[]).find((m) => Z2M_FIELD_HINTS[m].includes(champ));
+  if (metrique) return { label: METRICS[metrique].label, icone: METRICS[metrique].icone, unite: unites.get(champ) ?? METRICS[metrique].unite };
+  return { label: champ.replace(/_/g, " "), icone: "📈", unite: unites.get(champ) ?? "" };
+}
+
+/** Une entrée par sonde (appareil Zigbee2MQTT non commutable, associé à un plant ou ayant déjà émis des mesures). */
+export function listSondes(): Sonde[] {
+  const rows = all<{ id: number; friendly_name: string; modele: string | null; champs: string; dernier_contact: string | null }>(
+    "SELECT id, friendly_name, modele, champs, dernier_contact FROM capteur WHERE commutable = 0 ORDER BY friendly_name",
+  );
+  const out: Sonde[] = [];
+  for (const r of rows) {
+    const live = getLive(r.friendly_name);
+    const lies = all<{ plant: string; carre: string | null }>(
+      `SELECT DISTINCT p.nom AS plant, ca.nom AS carre FROM plant_capteur pc
+       JOIN plant p ON p.id = pc.plant_id LEFT JOIN carre ca ON ca.id = p.carre_id
+       WHERE pc.capteur_id = ? ORDER BY p.nom`,
+      r.id,
+    );
+    if (!live && lies.length === 0) continue;
+
+    let declares: { champ: string; unite: string | null }[] = [];
+    try { declares = JSON.parse(r.champs || "[]"); } catch { /* champs illisibles : on se rabat sur le direct */ }
+    const unites = new Map(declares.map((c) => [c.champ, c.unite]));
+    const noms = new Set([...declares.map((c) => c.champ), ...Object.keys(live?.values ?? {})].filter((c) => !TECHNIQUES.has(c)));
+    const champs: ChampSonde[] = [...noms]
+      .filter((c) => typeof live?.values[c] === "number")
+      .map((c) => ({ champ: c, ...infoChamp(c, unites), valeur: live!.values[c] }));
+
+    const ts = live?.ts ?? (r.dernier_contact ? Date.parse(r.dernier_contact) || null : null);
+    out.push({
+      id: r.id,
+      nom: r.friendly_name,
+      modele: r.modele,
+      ts,
+      perime: ts === null || Date.now() - ts > STALE_MS,
+      batterie: live?.values.battery ?? null,
+      signal: live?.values.linkquality ?? null,
+      tension: live?.values.voltage ?? null,
+      champs,
+      carres: [...new Set(lies.map((l) => l.carre).filter((c): c is string => !!c))],
+      plants: lies.map((l) => l.plant),
+    });
+  }
+  return out;
+}

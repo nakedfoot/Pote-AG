@@ -4,6 +4,7 @@ import AutoRefresh from "@/components/AutoRefresh";
 import CarresSynthese from "@/components/CarresSynthese";
 import KpiModal, { type LigneKpi } from "@/components/KpiModal";
 import ProchainesActions from "@/components/ProchainesActions";
+import SondesSynthese from "@/components/SondesSynthese";
 import ZonesIrrigation from "@/components/ZonesIrrigation";
 import { libelleQuand } from "@/lib/irrigation";
 import { listPrevisions } from "@/lib/irrigation-service";
@@ -142,6 +143,8 @@ export default function SynthesePage() {
       </div>
 
       <ZonesIrrigation />
+
+      <SondesSynthese />
 
       <CarresSynthese />
 
