@@ -1,10 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import { get } from "./db";
 import { METRIC_KEYS, type MetricKey } from "./metrics";
 import { metricEntityId, nodeId } from "./mqtt-publish";
 import { listPlants, type PlantRow } from "./queries";
-import { getMqttSettings, type MqttSettings } from "./settings";
+import type { MqttSettings } from "./settings";
 
 /**
  * Config YAML de l'intégration « plant » de Home Assistant (https://www.home-assistant.io/integrations/plant/).
@@ -40,29 +38,4 @@ export function buildPlantYaml(cfg: MqttSettings): { yaml: string; count: number
   }
   const header = "# Généré automatiquement par Potager — ne pas modifier à la main (écrasé à chaque changement de plant).\n";
   return { yaml: header + (blocks.length ? `plant:\n${blocks.join("\n")}\n` : "plant: {}\n"), count: blocks.length };
-}
-
-export type PlantYamlResult = { status: "off" | "unchanged" | "written" | "error"; count: number; message?: string };
-
-/** Régénère le fichier s'il est configuré ; ne réécrit que si le contenu change. Ne lève jamais d'exception. */
-export function writePlantYaml(cfg: MqttSettings = getMqttSettings()): PlantYamlResult {
-  const file = cfg.haPlantFile.trim();
-  if (!file) return { status: "off", count: 0 };
-  try {
-    const { yaml, count } = buildPlantYaml(cfg);
-    let current: string | null = null;
-    try {
-      current = readFileSync(file, "utf8");
-    } catch {
-      /* fichier absent */
-    }
-    if (current === yaml) return { status: "unchanged", count };
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, yaml, "utf8");
-    return { status: "written", count };
-  } catch (e) {
-    const message = (e as Error).message;
-    console.error("[ha-plant-yaml] écriture impossible :", message);
-    return { status: "error", count: 0, message };
-  }
 }

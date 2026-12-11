@@ -3,7 +3,6 @@
 import mqtt from "mqtt";
 import { requireAdmin } from "@/lib/auth";
 import { fetchToken, OpbError } from "@/lib/opb";
-import { writePlantYaml, type PlantYamlResult } from "@/lib/ha-plant-yaml";
 import { getMqttStatus, startMqtt, syncAllNow, syncPlantNow } from "@/lib/mqtt-service";
 import { FIELD_LABELS, PROVIDER_IDS, type FieldKey, type ProviderId } from "@/lib/botanique";
 import { listPlants } from "@/lib/queries";
@@ -25,12 +24,6 @@ import { testTrefle } from "@/lib/sources/trefle";
 
 export type ActionResult = { ok: boolean; message: string };
 
-function yamlNote(y: PlantYamlResult): string {
-  if (y.status === "off") return "";
-  if (y.status === "error") return ` Fichier YAML des plants : échec (${y.message}).`;
-  return ` Fichier YAML des plants ${y.status === "written" ? "mis à jour (redémarrez Home Assistant)" : "déjà à jour"} : ${y.count} plant(s).`;
-}
-
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const topic = (v: string) => v.replace(/^\/+|\/+$/g, "");
 
@@ -49,7 +42,6 @@ function parseMqtt(f: FormData): MqttSettings {
     imageMode: mode === "base64" || mode === "both" ? mode : "url",
     imageMaxKb: Math.max(5, Number(s(f, "imageMaxKb")) || 50),
     publicUrl: s(f, "publicUrl").replace(/\/+$/, ""),
-    haPlantFile: s(f, "haPlantFile"),
   };
 }
 
@@ -62,9 +54,7 @@ export async function saveMqtt(_: ActionResult | null, f: FormData): Promise<Act
   }
   saveMqttSettings(next);
   startMqtt(); // applique immédiatement les nouveaux paramètres
-  const y = writePlantYaml(next);
-  if (y.status === "error") return { ok: false, message: `Paramètres MQTT enregistrés, mais le fichier YAML des plants n'a pas pu être écrit : ${y.message}` };
-  return { ok: true, message: `Paramètres MQTT enregistrés.${yamlNote(y)}` };
+  return { ok: true, message: "Paramètres MQTT enregistrés." };
 }
 
 export async function testMqtt(_: ActionResult | null, f: FormData): Promise<ActionResult> {
@@ -211,6 +201,5 @@ export async function republishMqtt(_: ActionResult | null, __: FormData): Promi
   await requireAdmin();
   if (!getMqttStatus().connected) return { ok: false, message: "MQTT non connecté : enregistrez les paramètres puis réessayez." };
   const n = await syncAllNow();
-  const y = writePlantYaml();
-  return { ok: true, message: `${n} plant(s) publié(s) (état, découverte Home Assistant et image).${yamlNote(y)}` };
+  return { ok: true, message: `${n} plant(s) publié(s) (état, découverte Home Assistant et image).` };
 }
