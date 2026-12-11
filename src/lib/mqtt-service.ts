@@ -1,6 +1,7 @@
 import mqtt, { type MqttClient } from "mqtt";
 import { all, db, get, run } from "./db";
 import { getMqttSettings, mqttUrl, type MqttSettings } from "./settings";
+import { writePlantYaml } from "./ha-plant-yaml";
 import { publishRappels, publishState, removePlant, statusTopic, syncAll, syncPlant, type Deps } from "./mqtt-publish";
 import { liveStore, type Live } from "./live";
 
@@ -251,6 +252,7 @@ export async function syncAllNow(): Promise<number> {
 
 /** À appeler après création/modification d'un plant (ne bloque pas, no-op si MQTT hors ligne). */
 export function syncPlantNow(plantId: number) {
+  writePlantYaml(); // fichier YAML « plant » de Home Assistant (indépendant de la connexion MQTT)
   const d = deps();
   if (!d) return;
   st().publishedAt = Date.now();
@@ -259,6 +261,7 @@ export function syncPlantNow(plantId: number) {
 }
 
 export function removePlantNow(plantId: number) {
+  writePlantYaml();
   const d = deps();
   if (d) removePlant(d, plantId);
 }
@@ -334,6 +337,7 @@ export function startMqtt() {
       if (err) s.error = `Abonnement impossible : ${err.message}`;
     });
     client.publish(statusTopic(cfg), "online", { retain: true });
+    writePlantYaml();
     syncAllNow().catch(logErr("synchronisation initiale"));
     if (s.publishTimer) clearInterval(s.publishTimer);
     s.publishTimer = setInterval(() => {

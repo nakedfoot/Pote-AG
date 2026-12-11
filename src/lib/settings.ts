@@ -15,6 +15,7 @@ export type MqttSettings = {
   imageMode: "url" | "base64" | "both";
   imageMaxKb: number;
   publicUrl: string; // URL publique de l'appli (pour les liens d'images)
+  haPlantFile: string; // chemin du fichier YAML « plant » à générer pour Home Assistant (vide = désactivé)
 };
 
 export const MQTT_DEFAULTS: MqttSettings = {
@@ -30,6 +31,7 @@ export const MQTT_DEFAULTS: MqttSettings = {
   imageMode: "url",
   imageMaxKb: 50,
   publicUrl: "",
+  haPlantFile: "",
 };
 
 /** URL de connexion : port ajouté seulement s'il est renseigné ; un schéma saisi dans l'adresse (ws://, wss://…) est respecté. */

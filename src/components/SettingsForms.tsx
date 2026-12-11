@@ -11,7 +11,7 @@ import { PROVIDERS, type ProviderId } from "@/lib/botanique";
 type MqttView = {
   host: string; port: number | null; tls: boolean; username: string; hasPassword: boolean;
   z2mBaseTopic: string; publishPrefix: string; haDiscovery: boolean; haDiscoveryPrefix: string;
-  imageMode: "url" | "base64" | "both"; imageMaxKb: number; publicUrl: string;
+  imageMode: "url" | "base64" | "both"; imageMaxKb: number; publicUrl: string; haPlantFile: string;
 };
 
 function Result({ r }: { r: ActionResult | null }) {
@@ -107,6 +107,12 @@ export function MqttForm({ v }: { v: MqttView }) {
         </label>
         <Field label="Préfixe de découverte" hint="Doit correspondre à celui de l'intégration MQTT de Home Assistant (par défaut « homeassistant »).">
           <input name="haDiscoveryPrefix" defaultValue={v.haDiscoveryPrefix} className="input max-w-xs" />
+        </Field>
+        <Field
+          label="Fichier YAML des plants (intégration « plant »)"
+          hint="Chemin du fichier généré à chaque ajout/modification de plant (ex. Z:\config\packages\potager_plants.yaml). À inclure une fois dans configuration.yaml : homeassistant: packages: potager: !include packages/potager_plants.yaml. Home Assistant doit être redémarré pour prendre en compte les changements. Vide = désactivé."
+        >
+          <input name="haPlantFile" defaultValue={v.haPlantFile} placeholder="/config/packages/potager_plants.yaml" className="input" />
         </Field>
       </section>
 

@@ -28,6 +28,8 @@ export const nodeId = (cfg: MqttSettings, id: number | "hub") =>
   `${cfg.publishPrefix.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "potager"}_${id}`;
 
 export const statusTopic = (cfg: MqttSettings) => `${cfg.publishPrefix}/status`;
+/** entity_id imposé aux capteurs de mesure d'un plant (référencés par la config YAML « plant » de Home Assistant). */
+export const metricEntityId = (cfg: MqttSettings, id: number, m: MetricKey) => `sensor.${nodeId(cfg, id)}_${m}`;
 const base = (cfg: MqttSettings, id: number) => `${cfg.publishPrefix}/plant/${id}`;
 export const stateTopic = (cfg: MqttSettings, id: number) => `${base(cfg, id)}/state`;
 const imageUrlTopic = (cfg: MqttSettings, id: number) => `${base(cfg, id)}/image_url`;
@@ -129,6 +131,7 @@ function discoveryConfigs(cfg: MqttSettings, p: PlantRow, metriques: MetricKey[]
         ...common,
         name: METRICS[m].label,
         unique_id: `${nid}_${m}`,
+        default_entity_id: metricEntityId(cfg, id, m),
         state_topic: st,
         value_template: `{{ value_json.mesures.${m}.valeur }}`,
         unit_of_measurement: METRICS[m].unite,
