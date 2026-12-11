@@ -1,6 +1,6 @@
 import { get } from "./db";
 import { METRIC_KEYS, type MetricKey } from "./metrics";
-import { metricEntityId, nodeId } from "./mqtt-publish";
+import { deviceName, metricEntityId, nodeId } from "./mqtt-publish";
 import { listPlants, type PlantRow } from "./queries";
 import type { MqttSettings } from "./settings";
 
@@ -26,12 +26,12 @@ export function buildPlantYaml(cfg: MqttSettings): { yaml: string; count: number
       (m) => PLANT_SENSORS[m] && get("SELECT 1 FROM plant_capteur WHERE plant_id = ? AND metrique = ?", p.id, m),
     );
     if (metriques.length === 0) continue;
-    const titre = (p.variete ? `${p.nom} (${p.variete})` : p.nom).replace(/[\r\n]+/g, " ");
+    const titre = deviceName(p).replace(/[\r\n]+/g, " ");
     const lines = [`  # ${titre}`, `  ${nodeId(cfg, p.id)}:`, "    sensors:"];
     const seuils: string[] = [];
     for (const m of metriques) {
       const d = PLANT_SENSORS[m]!;
-      lines.push(`      ${d.key}: ${metricEntityId(cfg, p.id, m)}`);
+      lines.push(`      ${d.key}: ${metricEntityId(p, m)}`);
       seuils.push(`    min_${d.key}: ${num(p[d.minKey], d.lo)}`, `    max_${d.key}: ${num(p[d.maxKey], d.hi)}`);
     }
     blocks.push([...lines, ...seuils].join("\n"));

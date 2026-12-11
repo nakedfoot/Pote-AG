@@ -28,8 +28,22 @@ export const nodeId = (cfg: MqttSettings, id: number | "hub") =>
   `${cfg.publishPrefix.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "potager"}_${id}`;
 
 export const statusTopic = (cfg: MqttSettings) => `${cfg.publishPrefix}/status`;
-/** entity_id imposé aux capteurs de mesure d'un plant (référencés par la config YAML « plant » de Home Assistant). */
-export const metricEntityId = (cfg: MqttSettings, id: number, m: MetricKey) => `sensor.${nodeId(cfg, id)}_${m}`;
+/** Nom de l'appareil Home Assistant d'un plant. */
+export const deviceName = (p: Pick<PlantRow, "nom" | "variete">) => (p.variete ? `${p.nom} (${p.variete})` : p.nom);
+
+const slug = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+/**
+ * entity_id d'un capteur de mesure, tel que Home Assistant le dérive : <nom de l'appareil>_<nom du capteur>
+ * (ex. sensor.ciboulette_humidite_du_sol). Si plusieurs plants portent le même nom, seul le plus ancien garde
+ * l'identifiant simple ; les autres reçoivent leur id en suffixe. Utilisé aussi par la config YAML « plant ».
+ */
+export function metricEntityId(p: Pick<PlantRow, "id" | "nom" | "variete">, m: MetricKey): string {
+  const base = slug(deviceName(p)) || "plant";
+  const premier = Math.min(...listPlants().filter((o) => (slug(deviceName(o)) || "plant") === base).map((o) => o.id), p.id);
+  return `sensor.${premier === p.id ? base : `${base}_${p.id}`}_${slug(METRICS[m].label)}`;
+}
 const base = (cfg: MqttSettings, id: number) => `${cfg.publishPrefix}/plant/${id}`;
 export const stateTopic = (cfg: MqttSettings, id: number) => `${base(cfg, id)}/state`;
 const imageUrlTopic = (cfg: MqttSettings, id: number) => `${base(cfg, id)}/image_url`;
@@ -115,7 +129,7 @@ function discoveryConfigs(cfg: MqttSettings, p: PlantRow, metriques: MetricKey[]
   const st = stateTopic(cfg, id);
   const device = {
     identifiers: [nid],
-    name: p.variete ? `${p.nom} (${p.variete})` : p.nom,
+    name: deviceName(p),
     manufacturer: "Potager",
     model: p.opb_pid ?? "Plant",
     ...(p.zone_nom ? { suggested_area: p.zone_nom } : {}),
@@ -131,7 +145,7 @@ function discoveryConfigs(cfg: MqttSettings, p: PlantRow, metriques: MetricKey[]
         ...common,
         name: METRICS[m].label,
         unique_id: `${nid}_${m}`,
-        default_entity_id: metricEntityId(cfg, id, m),
+        default_entity_id: metricEntityId(p, m),
         state_topic: st,
         value_template: `{{ value_json.mesures.${m}.valeur }}`,
         unit_of_measurement: METRICS[m].unite,
