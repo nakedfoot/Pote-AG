@@ -1,41 +1,37 @@
 import { get } from "./db";
-import { METRIC_KEYS, type MetricKey } from "./metrics";
-import { deviceName, metricEntityId, nodeId } from "./mqtt-publish";
-import { listPlants, type PlantRow } from "./queries";
-import type { MqttSettings } from "./settings";
+import { deviceName, metricEntityId } from "./mqtt-publish";
+import { listPlants } from "./queries";
 
 /**
- * Config YAML de l'intégration « plant » de Home Assistant (https://www.home-assistant.io/integrations/plant/).
- * L'intégration n'a pas de config flow ni de rechargement : le fichier est régénéré, HA doit être redémarré.
- * Valeurs de repli quand un seuil n'est pas défini dans l'appli : les défauts de HA (ex. humidité 20–60) seraient trompeurs.
+ * Code Lovelace (carte « custom:plant-card ») : une entrée par plant ayant au moins un capteur lié.
+ * Humidité du sol et température de l'air viennent des entités publiées par l'appli ; la batterie, de l'entité
+ * Zigbee2MQTT du capteur qui mesure le plant (sensor.<friendly_name>_battery).
  */
-const PLANT_SENSORS: Partial<Record<MetricKey, { key: string; lo: number; hi: number; minKey: keyof PlantRow; maxKey: keyof PlantRow }>> = {
-  hum_sol: { key: "moisture", lo: 0, hi: 100, minKey: "hum_sol_min", maxKey: "hum_sol_max" },
-  temp_air: { key: "temperature", lo: -50, hi: 100, minKey: "temp_min", maxKey: "temp_max" },
-  ec: { key: "conductivity", lo: 0, hi: 100000, minKey: "ec_min", maxKey: "ec_max" },
-  lux: { key: "brightness", lo: 0, hi: 1000000, minKey: "lux_min", maxKey: "lux_max" },
-  // hum_air : pas d'équivalent dans l'intégration plant
-};
+const slug = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 
-const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+const q = (s: string) => JSON.stringify(s); // chaîne YAML valide (échappements inclus)
 
-export function buildPlantYaml(cfg: MqttSettings): { yaml: string; count: number } {
-  const blocks: string[] = [];
+export function buildPlantYaml(): { yaml: string; count: number } {
+  const entries: string[] = [];
   for (const p of listPlants()) {
-    const metriques = METRIC_KEYS.filter(
-      (m) => PLANT_SENSORS[m] && get("SELECT 1 FROM plant_capteur WHERE plant_id = ? AND metrique = ?", p.id, m),
+    const has = (m: string) => !!get("SELECT 1 FROM plant_capteur WHERE plant_id = ? AND metrique = ?", p.id, m);
+    const hasSol = has("hum_sol");
+    const hasTemp = has("temp_air");
+    if (!hasSol && !hasTemp) continue;
+    const capteur = get<{ friendly_name: string }>(
+      `SELECT c.friendly_name FROM plant_capteur pc JOIN capteur c ON c.id = pc.capteur_id
+       WHERE pc.plant_id = ? ORDER BY CASE pc.metrique WHEN 'hum_sol' THEN 0 ELSE 1 END LIMIT 1`,
+      p.id,
     );
-    if (metriques.length === 0) continue;
-    const titre = deviceName(p).replace(/[\r\n]+/g, " ");
-    const lines = [`  # ${titre}`, `  ${nodeId(cfg, p.id)}:`, "    sensors:"];
-    const seuils: string[] = [];
-    for (const m of metriques) {
-      const d = PLANT_SENSORS[m]!;
-      lines.push(`      ${d.key}: ${metricEntityId(p, m)}`);
-      seuils.push(`    min_${d.key}: ${num(p[d.minKey], d.lo)}`, `    max_${d.key}: ${num(p[d.maxKey], d.hi)}`);
-    }
-    blocks.push([...lines, ...seuils].join("\n"));
+    const lines = [`  - name: ${q(deviceName(p))}`];
+    if (p.opb_pid) lines.push(`    plant_type: ${q(p.opb_pid)}`);
+    lines.push("    location: outdoor");
+    if (hasSol) lines.push(`    moisture: ${metricEntityId(p, "hum_sol")}`);
+    if (hasTemp) lines.push(`    temperature: ${metricEntityId(p, "temp_air")}`);
+    if (capteur?.friendly_name) lines.push(`    battery: sensor.${slug(capteur.friendly_name)}_battery`);
+    entries.push(lines.join("\n"));
   }
-  const header = "# Généré automatiquement par Potager — ne pas modifier à la main (écrasé à chaque changement de plant).\n";
-  return { yaml: header + (blocks.length ? `plant:\n${blocks.join("\n")}\n` : "plant: {}\n"), count: blocks.length };
+  const yaml = entries.length ? `type: custom:plant-card\nplants:\n${entries.join("\n")}\n` : "type: custom:plant-card\nplants: []\n";
+  return { yaml, count: entries.length };
 }

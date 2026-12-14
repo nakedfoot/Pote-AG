@@ -111,9 +111,8 @@ export function MqttForm({ v }: { v: MqttView }) {
         <div>
           <a href="/api/ha/plants-yaml" download className="btn-secondary inline-block">Fichier YAML</a>
           <p className="mt-1 text-xs text-muted">
-            Télécharge la config de l&apos;intégration « plant » de Home Assistant (un bloc par plant ayant des capteurs liés, seuils inclus).
-            À placer dans packages/potager_plants.yaml et à inclure une fois : homeassistant: packages: potager: !include packages/potager_plants.yaml.
-            Redémarrez Home Assistant après chaque nouveau téléchargement.
+            Télécharge le code Lovelace de la carte « custom:plant-card » (une entrée par plant ayant des capteurs liés).
+            À coller dans l&apos;éditeur de code d&apos;une carte du tableau de bord Home Assistant.
           </p>
         </div>
       </section>
