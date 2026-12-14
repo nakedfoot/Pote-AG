@@ -16,7 +16,7 @@ export function buildPlantYaml(): { yaml: string; count: number } {
   for (const p of listPlants()) {
     const liens = all<{ metrique: string; champ: string; friendly_name: string }>(
       `SELECT pc.metrique, pc.champ, c.friendly_name FROM plant_capteur pc JOIN capteur c ON c.id = pc.capteur_id
-       WHERE pc.plant_id = ? ORDER BY pc.id`,
+       WHERE pc.plant_id = ? ORDER BY pc.metrique`,
       p.id,
     );
     const entite = (m: string) => {
