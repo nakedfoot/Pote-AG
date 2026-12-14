@@ -169,6 +169,23 @@ export async function addHauteur(formData: FormData) {
   redirect(`/plants/${plantId}?tab=hauteur`);
 }
 
+/** Saisie rapide : enregistre une nouvelle hauteur pour chaque plant fourni. Retourne les ids enregistrés. */
+export async function saveHauteurs(entries: { plant_id: number; hauteur_cm: number }[]): Promise<number[]> {
+  await requireUser();
+  const date = new Date().toISOString().slice(0, 10);
+  const saved: number[] = [];
+  for (const e of entries) {
+    const plantId = Number(e.plant_id);
+    const cm = Number(e.hauteur_cm);
+    if (!Number.isFinite(cm) || cm <= 0 || !get("SELECT 1 FROM plant WHERE id = ?", plantId)) continue;
+    run("INSERT INTO plant_hauteur (plant_id, date, hauteur_cm) VALUES (?, ?, ?)", plantId, date, cm);
+    syncPlantNow(plantId);
+    saved.push(plantId);
+  }
+  revalidatePath("/plants");
+  return saved;
+}
+
 export async function deleteHauteur(formData: FormData) {
   await requireUser();
   const plantId = Number(formData.get("plant_id"));

@@ -141,7 +141,8 @@ export default async function HomePage({ searchParams }: PageProps<"/plants">) {
       <AutoRefresh seconds={30} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">🌱 Plants</h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/plants/hauteurs" className="btn-secondary py-1 text-sm">📏 Saisie des hauteurs</Link>
           {(Object.keys(FILTRES) as Filtre[]).map((k) => (
             <Link
               key={k}
