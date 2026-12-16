@@ -391,7 +391,7 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
 
       <section className="card space-y-2">
         <h2 className="font-semibold">Notes</h2>
-        <textarea name="notes" defaultValue={d(plant?.notes)} rows={3} className="input" />
+        <textarea name="notes" defaultValue={plant?.notes ?? ""} rows={3} className="input" />
       </section>
 
       <button className="btn">{plant ? "Enregistrer" : "Créer le plant"}</button>
