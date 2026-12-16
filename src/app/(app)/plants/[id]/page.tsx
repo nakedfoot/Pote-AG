@@ -212,7 +212,7 @@ function Botanique({ p }: { p: PlantFull }) {
   const sd = parseSourcesData(p.sources_data);
   const mois = new Date().getMonth() + 1;
   const enCours = periodesDuMois(p, mois);
-  const aCalendrier = MOIS_COLS.some((c) => parseMois(p[c]).length > 0);
+  const aCalendrier = MOIS_COLS.some((c) => parseMois(p[c]).length > 0) || Boolean(p.date_plantation_prevue || p.date_recolte_prevue);
   const caracs = CARAC_KEYS.filter((k) => k !== "description" && !estVide(p[k]));
   const src = (k: keyof typeof sd.champs) => (sd.champs[k] ? <span className="text-xs text-muted"> · {PROVIDERS[sd.champs[k]]}</span> : null);
   if (!aCalendrier && caracs.length === 0 && !p.description && !p.nom_scientifique) {

@@ -345,7 +345,7 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
       <section className="card space-y-4">
         <h2 className="font-semibold">3. Calendrier <span className="text-xs font-normal text-muted">(cliquez sur un mois pour l&apos;ajouter ou le retirer)</span></h2>
         {MOIS_COLS.map((k) => <input key={k} type="hidden" name={k} value={vals[k]} />)}
-        <Calendrier valeurs={vals} sources={src} moisCourant={new Date().getMonth() + 1} onToggle={toggleMois} />
+        <Calendrier valeurs={{ ...vals, date_plantation_prevue: datePlantationPrevue, date_recolte_prevue: dateRecoltePrevue }} sources={src} moisCourant={new Date().getMonth() + 1} onToggle={toggleMois} />
       </section>
 
       <section className="card space-y-4">

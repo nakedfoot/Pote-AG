@@ -35,6 +35,10 @@ export function lignesCalendrier(annee: number): { plants: Ligne[]; projets: Lig
     return l.length ? l.map((e) => ({ debut: e.debut, fin: e.fin })) : null;
   };
   const dansAnnee = (d: string | null) => (d && d.slice(0, 4) === String(annee) ? d.slice(0, 10) : null);
+  const moisDeAnnee = (d: string | null) => {
+    const s = dansAnnee(d);
+    return s ? Number(s.slice(5, 7)) : null;
+  };
 
   const tous = listPlants();
   const aunCarre = new Set(tous.filter((p) => p.carre_id !== null).map((p) => p.id));
@@ -45,6 +49,10 @@ export function lignesCalendrier(annee: number): { plants: Ligne[]; projets: Lig
       plantation: dansAnnee(p.date_plantation_prevue),
       recolte: dansAnnee(p.date_recolte_prevue),
     };
+    const moisPrevus: Partial<Record<ActionKey, number | null>> = {
+      plantation: moisDeAnnee(p.date_plantation_prevue),
+      recolte: moisDeAnnee(p.date_recolte_prevue),
+    };
     return {
       kind: "plant",
       id: p.id,
@@ -52,10 +60,15 @@ export function lignesCalendrier(annee: number): { plants: Ligne[]; projets: Lig
       sous: [p.zone_nom, p.carre_nom].filter(Boolean).join(" › ") || null,
       actions: ACTION_KEYS,
       voies: Object.fromEntries(
-        ACTION_KEYS.map((k) => [
-          k,
-          { defaut: plagesDepuisMois((p as unknown as Record<string, string | null>)[ACTIONS[k].col], annee), manuel: manuel("plant", p.id, k), reel: reels[k] ?? null },
-        ]),
+        ACTION_KEYS.map((k) => {
+          const base = (p as unknown as Record<string, string | null>)[ACTIONS[k].col];
+          const extra = moisPrevus[k];
+          const mois = extra ? [base, String(extra)].filter(Boolean).join(",") : base;
+          return [
+            k,
+            { defaut: plagesDepuisMois(mois, annee), manuel: manuel("plant", p.id, k), reel: reels[k] ?? null },
+          ];
+        }),
       ),
     };
   });

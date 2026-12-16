@@ -23,9 +23,22 @@ type Props = {
   masquerVides?: boolean;
 };
 
+function moisDeDate(dateIso: unknown): number | null {
+  if (typeof dateIso !== "string") return null;
+  const m = /^\d{4}-(\d{2})-\d{2}/.exec(dateIso.trim());
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= 12 ? n : null;
+}
+
 /** Calendrier annuel : une ligne par période, une colonne par mois. */
 export default function Calendrier({ valeurs, sources, moisCourant, onToggle, masquerVides }: Props) {
-  const lignes = PERIODE_KEYS.filter((k) => !masquerVides || parseMois(valeurs[PERIODES[k].col] as string | null).length > 0);
+  const moisDe = (k: PeriodeKey) => {
+    const base = parseMois(valeurs[PERIODES[k].col] as string | null);
+    const prevu = k === "plantation" ? moisDeDate(valeurs.date_plantation_prevue) : k === "recolte" ? moisDeDate(valeurs.date_recolte_prevue) : null;
+    return prevu && !base.includes(prevu) ? [...base, prevu] : base;
+  };
+  const lignes = PERIODE_KEYS.filter((k) => !masquerVides || moisDe(k).length > 0);
   return (
     <div className="overflow-x-auto p-1">
       <div className="grid min-w-[30rem] grid-cols-[7rem_repeat(12,minmax(1.6rem,1fr))_4.5rem] items-center gap-1 text-xs">
@@ -36,7 +49,7 @@ export default function Calendrier({ valeurs, sources, moisCourant, onToggle, ma
         <span />
         {lignes.map((k) => {
           const col = PERIODES[k].col;
-          const mois = parseMois(valeurs[col] as string | null);
+          const mois = moisDe(k);
           const src = sources?.[col];
           return (
             <div key={k} className="contents">
