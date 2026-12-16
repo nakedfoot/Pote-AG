@@ -17,7 +17,8 @@ export type Carre = {
 export type Plant = {
   id: number; carre_id: number | null; nom: string; variete: string | null; photo: string | null;
   opb_pid: string | null; opb_data: string | null;
-  date_semis: string | null; date_plantation: string | null; date_recolte_prevue: string | null;
+  date_semis: string | null; date_plantation: string | null; date_plantation_prevue: string | null; date_recolte_prevue: string | null;
+  duree_germination_semaines: number | null; duree_pousse_semaines: number | null;
   statut: string; notes: string | null;
   temp_min: number | null; temp_max: number | null;
   hum_air_min: number | null; hum_air_max: number | null;

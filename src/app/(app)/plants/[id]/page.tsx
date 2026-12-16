@@ -173,9 +173,12 @@ function Resume({ p, status }: { p: PlantFull; status: ReturnType<typeof plantSt
 
       <section className="card">
         <h2 className="mb-3 font-semibold">Dates</h2>
-        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-4">
           <div><dt className="text-muted">Semis</dt><dd>{formatDate(p.date_semis)}</dd></div>
+          <div><dt className="text-muted">Durée de germination</dt><dd>{p.duree_germination_semaines !== null ? `${p.duree_germination_semaines} sem.` : "—"}</dd></div>
+          <div><dt className="text-muted">Plantation prévue</dt><dd>{formatDate(p.date_plantation_prevue)}</dd></div>
           <div><dt className="text-muted">Plantation</dt><dd>{formatDate(p.date_plantation)}</dd></div>
+          <div><dt className="text-muted">Durée de pousse</dt><dd>{p.duree_pousse_semaines !== null ? `${p.duree_pousse_semaines} sem.` : "—"}</dd></div>
           <div><dt className="text-muted">Récolte prévue</dt><dd>{formatDate(p.date_recolte_prevue)}</dd></div>
           <div><dt className="text-muted">Dernier arrosage</dt><dd>{formatDate(status.dernierArrosage)}</dd></div>
         </dl>

@@ -42,6 +42,7 @@ export function lignesCalendrier(annee: number): { plants: Ligne[]; projets: Lig
     // Le calendrier indique quand agir : seules les dates à venir (récolte prévue) sont repérées,
     // pas le semis ni la plantation déjà effectués.
     const reels: Partial<Record<ActionKey, string | null>> = {
+      plantation: dansAnnee(p.date_plantation_prevue),
       recolte: dansAnnee(p.date_recolte_prevue),
     };
     return {

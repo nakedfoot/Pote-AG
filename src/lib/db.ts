@@ -222,6 +222,12 @@ const MIGRATIONS: string[] = [
   `,
   // v18 : plan « jardin devant »
   `UPDATE zone SET scene = 'jardin-devant' WHERE scene IS NULL AND (lower(nom) LIKE 'jardin devant' OR lower(nom) LIKE 'jardin de devant');`,
+  // v19 : durées de germination / pousse (en semaines) et date de plantation prévue
+  `
+  ALTER TABLE plant ADD COLUMN duree_germination_semaines REAL;
+  ALTER TABLE plant ADD COLUMN duree_pousse_semaines REAL;
+  ALTER TABLE plant ADD COLUMN date_plantation_prevue TEXT;
+  `,
 ];
 
 const g = globalThis as unknown as { __db?: DatabaseSync };

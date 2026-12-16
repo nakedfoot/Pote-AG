@@ -7,7 +7,7 @@ import { get, run } from "@/lib/db";
 import { derniereHauteur } from "@/lib/queries";
 import { removePlantNow, snapshotLive, syncAllNow, syncPlantNow } from "@/lib/mqtt-service";
 import { copyUpload, deleteUpload, saveUpload } from "@/lib/image";
-import { FIELD_KEYS, formatMois, MOIS_COLS, NUMBER_FIELDS, parseMois, parseSourcesData } from "@/lib/botanique";
+import { FIELD_KEYS, ajouterSemaines, formatMois, MOIS_COLS, NUMBER_FIELDS, parseMois, parseSourcesData } from "@/lib/botanique";
 import { METRIC_KEYS } from "@/lib/metrics";
 import { estTypePlante, formatDimensions } from "@/lib/carres";
 
@@ -86,6 +86,15 @@ export async function savePlant(formData: FormData) {
   const sources = parseSourcesData(s(formData, "sources_data"));
   for (const k of Object.keys(sources.champs) as (keyof typeof sources.champs)[]) if (botanique[k] === null) delete sources.champs[k];
 
+  const date_semis = nul(s(formData, "date_semis"));
+  const date_plantation = nul(s(formData, "date_plantation"));
+  const rawGerm = num(formData, "duree_germination_semaines");
+  const rawPousse = num(formData, "duree_pousse_semaines");
+  const duree_germination_semaines = rawGerm !== null && rawGerm >= 0 ? rawGerm : null;
+  const duree_pousse_semaines = rawPousse !== null && rawPousse >= 0 ? rawPousse : null;
+  const date_plantation_prevue = nul(s(formData, "date_plantation_prevue")) ?? ajouterSemaines(date_semis, duree_germination_semaines);
+  const date_recolte_prevue = nul(s(formData, "date_recolte_prevue")) ?? ajouterSemaines(date_plantation, duree_pousse_semaines);
+
   const base = {
     carre_id: Number(formData.get("carre_id")) || null,
     nom,
@@ -93,9 +102,12 @@ export async function savePlant(formData: FormData) {
     photo: nul(s(formData, "photo")),
     opb_pid: nul(s(formData, "opb_pid")),
     opb_data: nul(s(formData, "opb_data")),
-    date_semis: nul(s(formData, "date_semis")),
-    date_plantation: nul(s(formData, "date_plantation")),
-    date_recolte_prevue: nul(s(formData, "date_recolte_prevue")),
+    date_semis,
+    duree_germination_semaines,
+    date_plantation_prevue,
+    date_plantation,
+    duree_pousse_semaines,
+    date_recolte_prevue,
     statut: s(formData, "statut") || "croissance",
     notes: nul(s(formData, "notes")),
     type_plante: estTypePlante(s(formData, "type_plante")) ? s(formData, "type_plante") : null,

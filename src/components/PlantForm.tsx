@@ -6,7 +6,7 @@ import { savePlant } from "@/app/actions/garden";
 import Calendrier from "@/components/Calendrier";
 import { TYPES_PLANTE } from "@/lib/carres";
 import {
-  CARAC_KEYS, CARACS, FIELD_KEYS, MOIS_COLS, PROVIDERS, parseMois, parseSourcesData, versTexte,
+  CARAC_KEYS, CARACS, FIELD_KEYS, MOIS_COLS, PROVIDERS, ajouterSemaines, parseMois, parseSourcesData, versTexte,
   type FieldKey, type Fiche, type ProviderId, type SourcesData,
 } from "@/lib/botanique";
 import { METRICS, METRIC_KEYS, STATUTS, Z2M_FIELD_HINTS, type MetricKey } from "@/lib/metrics";
@@ -60,6 +60,37 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
   const [preview, setPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const shownPhoto = preview ?? (photo || null);
+  const [dateSemis, setDateSemis] = useState(plant?.date_semis ?? "");
+  const [dureeGermination, setDureeGermination] = useState(
+    plant?.duree_germination_semaines !== null && plant?.duree_germination_semaines !== undefined ? String(plant.duree_germination_semaines) : "",
+  );
+  const [datePlantationPrevue, setDatePlantationPrevue] = useState(plant?.date_plantation_prevue ?? "");
+  const [datePlantation, setDatePlantation] = useState(plant ? (plant.date_plantation ?? "") : today);
+  const [dureePousse, setDureePousse] = useState(
+    plant?.duree_pousse_semaines !== null && plant?.duree_pousse_semaines !== undefined ? String(plant.duree_pousse_semaines) : "",
+  );
+  const [dateRecoltePrevue, setDateRecoltePrevue] = useState(plant?.date_recolte_prevue ?? "");
+
+  function onChangeSemis(v: string) {
+    setDateSemis(v);
+    const calc = ajouterSemaines(v, dureeGermination);
+    if (calc) setDatePlantationPrevue(calc);
+  }
+  function onChangeDureeGermination(v: string) {
+    setDureeGermination(v);
+    const calc = ajouterSemaines(dateSemis, v);
+    if (calc) setDatePlantationPrevue(calc);
+  }
+  function onChangePlantation(v: string) {
+    setDatePlantation(v);
+    const calc = ajouterSemaines(v, dureePousse);
+    if (calc) setDateRecoltePrevue(calc);
+  }
+  function onChangeDureePousse(v: string) {
+    setDureePousse(v);
+    const calc = ajouterSemaines(datePlantation, v);
+    if (calc) setDateRecoltePrevue(calc);
+  }
 
   /** Saisie manuelle : la valeur n'est plus attribuée à une source (et ne sera jamais écrasée). */
   function setVal(k: FieldKey, v: string) {
@@ -155,7 +186,6 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
     setInfo(null);
   }
 
-  const d = (v: string | null | undefined) => v ?? "";
   const srcLabel = (k: FieldKey) => (src[k] ? PROVIDERS[src[k]] : null);
   const sourcesData: SourcesData = { champs: src, ids, ...(verifie ? { verifie } : {}) };
   return (
@@ -258,9 +288,32 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
           </select>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <div><label className="label">Date de semis</label><input type="date" name="date_semis" defaultValue={d(plant?.date_semis)} className="input" /></div>
-          <div><label className="label">Date de plantation</label><input type="date" name="date_plantation" defaultValue={plant ? d(plant.date_plantation) : today} className="input" /></div>
-          <div><label className="label">Récolte prévue</label><input type="date" name="date_recolte_prevue" defaultValue={d(plant?.date_recolte_prevue)} className="input" /></div>
+          <div>
+            <label className="label">Date de semis</label>
+            <input type="date" name="date_semis" value={dateSemis} onChange={(e) => onChangeSemis(e.target.value)} className="input" />
+          </div>
+          <div>
+            <label className="label">Durée de germination <span className="font-normal text-muted">(semaines)</span></label>
+            <input type="number" name="duree_germination_semaines" min="0" step="any" value={dureeGermination} onChange={(e) => onChangeDureeGermination(e.target.value)} className="input" placeholder="ex. 2" />
+          </div>
+          <div>
+            <label className="label">Date de plantation prévue <span className="font-normal text-muted">(auto)</span></label>
+            <input type="date" name="date_plantation_prevue" value={datePlantationPrevue} onChange={(e) => setDatePlantationPrevue(e.target.value)} className="input" />
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="label">Date de plantation</label>
+            <input type="date" name="date_plantation" value={datePlantation} onChange={(e) => onChangePlantation(e.target.value)} className="input" />
+          </div>
+          <div>
+            <label className="label">Durée de pousse <span className="font-normal text-muted">(semaines)</span></label>
+            <input type="number" name="duree_pousse_semaines" min="0" step="any" value={dureePousse} onChange={(e) => onChangeDureePousse(e.target.value)} className="input" placeholder="ex. 8" />
+          </div>
+          <div>
+            <label className="label">Récolte prévue <span className="font-normal text-muted">(auto)</span></label>
+            <input type="date" name="date_recolte_prevue" value={dateRecoltePrevue} onChange={(e) => setDateRecoltePrevue(e.target.value)} className="input" />
+          </div>
         </div>
         <div>
           <label className="label">Type de plante <span className="font-normal text-muted">(forme dessinée dans le carré)</span></label>

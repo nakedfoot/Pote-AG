@@ -221,3 +221,15 @@ export function moisDepuisSaison(v: unknown): number[] {
 export function periodesDuMois(p: Partial<Record<string, unknown>>, mois: number): PeriodeKey[] {
   return PERIODE_KEYS.filter((k) => parseMois(p[PERIODES[k].col] as string | null).includes(mois));
 }
+
+/** Ajoute un nombre de semaines (peut être décimal) à une date ISO `AAAA-MM-JJ`. */
+export function ajouterSemaines(dateIso: string | null | undefined, semaines: number | string | null | undefined): string | null {
+  if (!dateIso || semaines === null || semaines === undefined || semaines === "") return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateIso.trim());
+  const n = typeof semaines === "number" ? semaines : Number(String(semaines).replace(",", "."));
+  if (!m || !Number.isFinite(n) || n < 0) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (Number.isNaN(d.getTime())) return null;
+  d.setUTCDate(d.getUTCDate() + Math.round(n * 7));
+  return d.toISOString().slice(0, 10);
+}
