@@ -41,8 +41,8 @@ export function plantsParCarre(carres: { id: number; longueur_cm: number | null;
         };
         const cx = i >= 0 ? auto[i].x : (p.plan_x as number);
         const cy = i >= 0 ? auto[i].y : (p.plan_y as number);
-        // Un arbre ou arbuste reste un seul modèle ; les autres plantes se répartissent dans leur zone de plantation
-        if (p.quantite <= 1 || type === "arbre" || type === "arbuste") return [{ ...base, x: cx, y: cy, espacement: p.espacement_cm }];
+        // Une fiche de plusieurs unités (arbres et arbustes compris) se répartit dans sa zone de plantation
+        if (p.quantite <= 1) return [{ ...base, x: cx, y: cy, espacement: p.espacement_cm }];
         const n = Math.min(p.quantite, UNITES_MAX_3D);
         const def = tailleZoneDefaut(p.quantite, p.espacement_cm, solL, solW);
         const casePleine = etale && i >= 0 && p.plan_w === null;
