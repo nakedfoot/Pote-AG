@@ -84,7 +84,7 @@ export default function SondesSynthese() {
   const sondes = listSondes();
   if (sondes.length === 0) return null;
   return (
-    <section className="space-y-3">
+    <section className="rubrique">
       <h2 className="text-lg font-semibold">📡 Sondes <span className="font-normal text-muted">· {sondes.length}</span></h2>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-4">
         {sondes.map((s) => <Vignette key={s.id} s={s} />)}

@@ -101,6 +101,15 @@ body {
   .btn-danger {
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950;
   }
+  /* Rubrique de la synthèse : bandeau teinté qui regroupe un ensemble de vignettes */
+  .rubrique {
+    @apply rounded-3xl border-2 border-border p-4 md:p-5;
+    background: rgb(var(--ombre) / 0.06);
+    box-shadow: inset 0 2px 8px -4px rgb(var(--ombre) / 0.35);
+  }
+  .rubrique > h2:first-child {
+    @apply mb-4 border-b-2 border-dashed border-border pb-2 text-xl;
+  }
   .card {
     @apply rounded-2xl border-2 border-border bg-card p-4;
     box-shadow: 0 2px 0 rgb(var(--ombre) / 0.12), 0 10px 18px -12px rgb(var(--ombre) / 0.35);

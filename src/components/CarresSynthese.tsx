@@ -33,7 +33,7 @@ export default function CarresSynthese() {
   for (const c of carres) parZone.set(c.zone_nom, [...(parZone.get(c.zone_nom) ?? []), c]);
 
   return (
-    <section className="space-y-4">
+    <section className="rubrique">
       <h2 className="text-lg font-semibold">🟩 Carrés <span className="font-normal text-muted">· {carres.length}</span></h2>
       {[...parZone].map(([zone, liste]) => (
         <div key={zone} className="space-y-2">

@@ -12,7 +12,7 @@ const COULEURS: Record<ActionSynthese, string> = {
 export default function ProchainesActions() {
   const data = prochainesActions();
   return (
-    <section className="space-y-3">
+    <section className="rubrique">
       <h2 className="text-lg font-semibold">
         🗓️ Prochaines actions <Link href="/calendrier" className="ml-2 text-sm font-normal hover:underline">Voir le calendrier →</Link>
       </h2>

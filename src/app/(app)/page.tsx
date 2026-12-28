@@ -129,7 +129,7 @@ export default function SynthesePage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <AutoRefresh seconds={30} />
       <h1 className="text-2xl font-semibold">📊 Synthèse</h1>
 
@@ -151,7 +151,7 @@ export default function SynthesePage() {
       <ProchainesActions />
 
       {previsions.length > 0 && (
-        <section className="card space-y-2">
+        <section className="rubrique space-y-2">
           <h2 className="font-semibold">💦 Prochaines irrigations <Link href="/irrigation" className="ml-2 text-sm font-normal hover:underline">Voir l&apos;irrigation →</Link></h2>
           <ul className="divide-y divide-border text-sm">
             {previsions.map((p) => (
@@ -168,7 +168,7 @@ export default function SynthesePage() {
         </section>
       )}
 
-      <section className="card space-y-2">
+      <section className="rubrique space-y-2">
         <h2 className="font-semibold">💧 À arroser <span className="font-normal text-muted">· {secs.length}</span></h2>
         {secs.length === 0 ? (
           <p className="text-sm text-muted">Aucun plant n&apos;a soif d&apos;après les capteurs 🎉</p>
@@ -187,7 +187,7 @@ export default function SynthesePage() {
       </section>
 
       {sansCapteur.length > 0 && (
-        <section className="card space-y-2">
+        <section className="rubrique space-y-2">
           <h2 className="font-semibold">🚿 Sans capteur — arrosage à vérifier <span className="font-normal text-muted">· {sansCapteur.length}</span></h2>
           <p className="text-xs text-muted">Plants sans mesure d&apos;humidité du sol, pas arrosés depuis {SANS_CAPTEUR_JOURS} jours ou plus.</p>
           <ul className="divide-y divide-border text-sm">
@@ -198,7 +198,7 @@ export default function SynthesePage() {
         </section>
       )}
 
-      <section className="card space-y-2">
+      <section className="rubrique space-y-2">
         <h2 className="font-semibold">📍 Par zone</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

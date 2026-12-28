@@ -137,7 +137,7 @@ export default function ZonesIrrigation() {
   const zones = listZonesIrrigation();
   if (zones.length === 0) return null;
   return (
-    <section className="space-y-3">
+    <section className="rubrique">
       <h2 className="text-lg font-semibold">🚿 Zones d&apos;irrigation <span className="font-normal text-muted">· {zones.length}</span></h2>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(22rem,100%),1fr))] gap-4">
         {zones.map((z) => <Vignette key={z.canal.id} z={z} />)}
