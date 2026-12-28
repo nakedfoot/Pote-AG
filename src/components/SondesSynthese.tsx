@@ -1,10 +1,13 @@
 import { listSondes, type Sonde } from "@/lib/sondes";
 import { BATTERIE_BASSE, ilYa } from "@/lib/queries";
+import { Z2M_FIELD_HINTS } from "@/lib/metrics";
 
 const arrondi = (v: number) => Math.round(v * 100) / 100;
 
 function Vignette({ s }: { s: Sonde }) {
   const batBasse = s.batterie !== null && s.batterie <= BATTERIE_BASSE;
+  const sol = s.champs.find((c) => Z2M_FIELD_HINTS.hum_sol.includes(c.champ));
+  const autres = s.champs.filter((c) => c !== sol);
   return (
     <article className="card flex flex-col gap-3">
       <header className="flex items-start gap-3">
@@ -21,11 +24,25 @@ function Vignette({ s }: { s: Sonde }) {
         </span>
       </header>
 
-      {s.champs.length === 0 ? (
-        <p className="text-sm text-muted">Aucune mesure reçue depuis le démarrage de l&apos;appli.</p>
+      <div className="flex items-baseline justify-between rounded-lg bg-black/[0.03] px-3 py-2 dark:bg-white/5">
+        <span className="text-xs text-muted">💧 Humidité du sol</span>
+        <span className="text-2xl font-semibold tabular-nums">
+          {sol ? arrondi(sol.valeur) : "—"}<span className="ml-0.5 text-sm font-normal text-muted">{sol ? sol.unite : "%"}</span>
+        </span>
+      </div>
+
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+          <span aria-hidden className="inline-block transition-transform group-open:rotate-90">▶</span>
+          <span className="group-open:hidden">Afficher les détails</span>
+          <span className="hidden group-open:inline">Masquer les détails</span>
+        </summary>
+        <div className="mt-3 flex flex-col gap-3">
+      {autres.length === 0 ? (
+        <p className="text-sm text-muted">Aucune autre mesure reçue depuis le démarrage de l&apos;appli.</p>
       ) : (
         <ul className="divide-y divide-border">
-          {s.champs.map((c) => (
+          {autres.map((c) => (
             <li key={c.champ} className="flex items-center gap-2 py-1.5 text-sm">
               <span aria-hidden>{c.icone}</span>
               <span className="min-w-0 flex-1 truncate" title={c.champ}>{c.label}</span>
@@ -57,6 +74,8 @@ function Vignette({ s }: { s: Sonde }) {
         {s.carres.length > 0 && <div className="truncate" title={s.carres.join(", ")}>🟩 {s.carres.join(", ")}</div>}
         {s.plants.length > 0 && <div className="truncate" title={s.plants.join(", ")}>🌱 {s.plants.join(", ")}</div>}
       </div>
+        </div>
+      </details>
     </article>
   );
 }
@@ -67,7 +86,7 @@ export default function SondesSynthese() {
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">📡 Sondes <span className="font-normal text-muted">· {sondes.length}</span></h2>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] gap-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-4">
         {sondes.map((s) => <Vignette key={s.id} s={s} />)}
       </div>
     </section>
