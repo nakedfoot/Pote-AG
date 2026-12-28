@@ -60,7 +60,7 @@ export default function Sidebar({ topRight }: { topRight: ReactNode }) {
       </div>
     </header>
     {open && <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={close} aria-hidden />}
-    <aside className={`fixed inset-y-0 left-0 z-50 menu-lateral relative flex w-64 flex-col gap-1 overflow-y-auto px-3 pb-2 transition-transform md:static md:w-64 md:shrink-0 md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
+    <aside className={`fixed inset-y-0 left-0 z-50 menu-lateral flex w-64 flex-col gap-1 overflow-y-auto px-3 pb-2 transition-transform md:relative md:w-64 md:shrink-0 md:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
       <Vigne />
       <div className="relative mb-4 mt-9">
         <div className="enseigne">

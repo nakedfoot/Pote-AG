@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@fontsource-variable/fraunces/soft.css";
 
 /*
  * Thème « jardin de famille » : papier crème, vert sauge, terre cuite, titres en serif.
@@ -46,7 +47,7 @@
   --color-border: var(--border);
   --color-muted: var(--muted);
   --color-terre: var(--accent);
-  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-serif: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
 }
 
 /* Le « vert » de toute l'appli devient un vert sauge / feuillage plus doux et plus chaud */
