@@ -241,34 +241,56 @@ const MIGRATIONS: string[] = [
     SELECT DISTINCT p.carre_id, pc.capteur_id FROM plant_capteur pc JOIN plant p ON p.id = pc.plant_id WHERE p.carre_id IS NOT NULL;
   DROP TABLE plant_capteur;
   `,
+  // v21 : métrique fournie par chaque champ d'une sonde (déduite des champs déclarés, tenue à jour par majMetriquesCapteurs)
+  `
+  CREATE TABLE capteur_metrique (
+    capteur_id INTEGER NOT NULL REFERENCES capteur(id) ON DELETE CASCADE,
+    metrique TEXT NOT NULL,
+    champ TEXT NOT NULL,
+    PRIMARY KEY (capteur_id, metrique)
+  );
+  CREATE INDEX idx_evenement_plant ON evenement(plant_id, type, date);
+  `,
 ];
 
+const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
+
 /**
- * Vues recréées à chaque ouverture (elles dépendent de Z2M_FIELD_HINTS) :
- * - carre_capteur_champ : pour chaque sonde d'un carré, le champ déclaré qui fournit chaque métrique ;
- * - plant_capteur : la même chose vue depuis chaque plant du carré.
+ * Recalcule, pour chaque sonde, le champ déclaré qui fournit chaque métrique (d'après Z2M_FIELD_HINTS).
+ * À appeler quand les champs des sondes changent (découverte Zigbee2MQTT) ; le résultat est lu par la vue plant_capteur.
  */
-function vues(): string {
-  const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
+export function majMetriquesCapteurs() {
   const cases = (Object.keys(Z2M_FIELD_HINTS) as MetricKey[])
     .map((m) => `WHEN champ IN (${Z2M_FIELD_HINTS[m].map(quote).join(", ")}) THEN ${quote(m)}`)
     .join(" ");
-  return `
+  const d = db();
+  d.exec("BEGIN");
+  try {
+    d.exec(`
+      DELETE FROM capteur_metrique;
+      INSERT INTO capteur_metrique (capteur_id, metrique, champ)
+        SELECT capteur_id, metrique, MIN(champ) FROM (
+          SELECT capteur_id, champ, CASE ${cases} END AS metrique FROM (
+            SELECT c.id AS capteur_id, json_extract(j.value, '$.champ') AS champ
+            FROM capteur c JOIN json_each(CASE WHEN json_valid(c.champs) THEN c.champs ELSE '[]' END) j
+          )
+        ) WHERE metrique IS NOT NULL GROUP BY capteur_id, metrique;`);
+    d.exec("COMMIT");
+  } catch (e) {
+    d.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/** Vue plant_capteur : chaque plant hérite des sondes de son carré (jointure directe, filtrable par plant sans balayage). */
+const VUES = `
   DROP VIEW IF EXISTS plant_capteur;
   DROP VIEW IF EXISTS carre_capteur_champ;
-  CREATE VIEW carre_capteur_champ AS
-    SELECT carre_id, capteur_id, metrique, MIN(champ) AS champ FROM (
-      SELECT carre_id, capteur_id, champ, CASE ${cases} END AS metrique FROM (
-        SELECT cc.carre_id, cc.capteur_id, json_extract(j.value, '$.champ') AS champ
-        FROM carre_capteur cc
-        JOIN capteur c ON c.id = cc.capteur_id
-        JOIN json_each(CASE WHEN json_valid(c.champs) THEN c.champs ELSE '[]' END) j
-      )
-    ) WHERE metrique IS NOT NULL GROUP BY carre_id, capteur_id, metrique;
   CREATE VIEW plant_capteur AS
-    SELECT p.id AS plant_id, v.capteur_id, v.metrique, v.champ
-    FROM plant p JOIN carre_capteur_champ v ON v.carre_id = p.carre_id;`;
-}
+    SELECT p.id AS plant_id, cc.capteur_id, cm.metrique, cm.champ
+    FROM plant p
+    JOIN carre_capteur cc ON cc.carre_id = p.carre_id
+    JOIN capteur_metrique cm ON cm.capteur_id = cc.capteur_id;`;
 
 const g = globalThis as unknown as { __db?: DatabaseSync };
 
@@ -288,7 +310,9 @@ function open(): DatabaseSync {
       throw e;
     }
   }
-  db.exec(vues());
+  db.exec(VUES);
+  g.__db = db; // majMetriquesCapteurs() passe par db()
+  majMetriquesCapteurs();
   return db;
 }
 

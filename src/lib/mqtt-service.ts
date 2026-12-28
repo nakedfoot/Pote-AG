@@ -1,5 +1,5 @@
 import mqtt, { type MqttClient } from "mqtt";
-import { all, db, get, run } from "./db";
+import { all, db, get, majMetriquesCapteurs, run } from "./db";
 import { getMqttSettings, mqttUrl, type MqttSettings } from "./settings";
 import { publishRappels, publishState, removePlant, statusTopic, syncAll, syncPlant, type Deps } from "./mqtt-publish";
 import { liveStore, type Live } from "./live";
@@ -126,6 +126,7 @@ function handleDevices(payload: Buffer) {
       );
     }
   }
+  majMetriquesCapteurs(); // les champs déclarés ont pu changer
 }
 
 function handleDeviceState(friendly: string, payload: Buffer) {

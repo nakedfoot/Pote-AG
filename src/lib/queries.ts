@@ -4,6 +4,24 @@ import { debutJourLocal, secondesDepuisMinuit } from "./irrigation";
 import { getIrrigationSettings } from "./settings";
 import { METRICS, etatMesure, type Etat, type MetricKey } from "./metrics";
 
+/**
+ * Mémorise le résultat d'une fonction quelques secondes : la page de synthèse relit plusieurs fois les mêmes mesures
+ * (statuts, carrés, zones d'irrigation) pendant un même rendu. Fonctionne partout (pages, routes, service MQTT).
+ */
+function memo<A extends (string | number)[], R>(fn: (...a: A) => R, ttlMs = 3000): (...a: A) => R {
+  const m = new Map<string, { exp: number; v: R }>();
+  return (...a: A) => {
+    const now = Date.now();
+    const k = a.join("|");
+    const hit = m.get(k);
+    if (hit && hit.exp > now) return hit.v;
+    if (m.size > 500) for (const [key, e] of m) if (e.exp <= now) m.delete(key);
+    const v = fn(...a);
+    m.set(k, { exp: now + ttlMs, v });
+    return v;
+  };
+}
+
 export type Zone = { id: number; nom: string; couleur: string; scene: string | null };
 export type Carre = {
   id: number; zone_id: number; nom: string; dimensions: string | null; exposition: string | null;
@@ -84,23 +102,30 @@ export type PlantMesure = {
   valeur: number | null; ts: number | null; etat: Etat;
 };
 
-/** Dernière mesure et état (vs seuils) pour chaque capteur associé au plant. */
-export function plantMesures(p: Plant): PlantMesure[] {
+/** Dernières mesures brutes des capteurs d'un plant (mémorisées 3 s : la synthèse les relit plusieurs fois). */
+const mesuresDuPlant = memo((plantId: number) => {
   const rows = all<{ capteur_id: number; metrique: MetricKey; champ: string; nom: string }>(
     `SELECT pc.capteur_id, pc.metrique, pc.champ, c.friendly_name nom
      FROM plant_capteur pc JOIN capteur c ON c.id = pc.capteur_id WHERE pc.plant_id = ?`,
-    p.id,
+    plantId,
   );
-  return rows.map((r) => {
-    const m = get<{ valeur: number; ts: number }>(
+  return rows.map((r) => ({
+    ...r,
+    mesure: get<{ valeur: number; ts: number }>(
       "SELECT valeur, ts FROM mesure WHERE capteur_id = ? AND champ = ? ORDER BY ts DESC LIMIT 1",
       r.capteur_id, r.champ,
-    );
+    ),
+  }));
+});
+
+/** Dernière mesure et état (vs seuils) pour chaque capteur associé au plant. */
+export function plantMesures(p: Plant): PlantMesure[] {
+  return mesuresDuPlant(p.id).map((r) => {
     const min = p[METRICS[r.metrique].min as keyof Plant] as number | null;
     const max = p[METRICS[r.metrique].max as keyof Plant] as number | null;
     return {
       metrique: r.metrique, capteur: r.nom, champ: r.champ,
-      valeur: m?.valeur ?? null, ts: m?.ts ?? null, etat: etatMesure(m?.valeur ?? null, min, max),
+      valeur: r.mesure?.valeur ?? null, ts: r.mesure?.ts ?? null, etat: etatMesure(r.mesure?.valeur ?? null, min, max),
     };
   });
 }
@@ -138,29 +163,35 @@ export type DliJour = {
   capteur: string | null;
 };
 
+/** Lumière reçue depuis minuit mesurée par un champ de capteur (mol/m²) : partagée entre les plants d'un même carré, mémorisée 3 s. */
+const dliCapteur = memo((capteurId: number, champ: string, now: number): number | null => {
+  const debut = debutJourLocal(now, getIrrigationSettings().fuseau);
+  const pts = all<{ ts: number; valeur: number }>(
+    "SELECT ts, valeur FROM mesure WHERE capteur_id = ? AND champ = ? AND ts >= ? ORDER BY ts", capteurId, champ, debut,
+  );
+  if (pts.length === 0) return null;
+  let umol = 0; // µmol/m²
+  for (let i = 0; i < pts.length; i++) {
+    const fin = i + 1 < pts.length ? pts[i + 1].ts : now;
+    const dt = Math.max(0, Math.min(fin - pts[i].ts, TROU_MAX_MS)) / 1000;
+    umol += Math.max(0, pts[i].valeur) * LUX_VERS_PPFD * dt;
+  }
+  return Math.round(umol / 1e4) / 100; // mol/m², 2 décimales
+});
+
 /** Intégrale de la luminosité depuis minuit (heure locale) : lumière reçue aujourd'hui en mol/m². */
 export function dliAujourdhui(p: Plant, now = Date.now()): DliJour {
+  // Même instant pour tous les appels d'une requête (à la minute près) : le cache peut servir
   const cap = get<{ capteur_id: number; champ: string; nom: string }>(
     `SELECT pc.capteur_id, pc.champ, c.friendly_name nom FROM plant_capteur pc JOIN capteur c ON c.id = pc.capteur_id
      WHERE pc.plant_id = ? AND pc.metrique = 'lux' LIMIT 1`, p.id,
   );
   if (!cap) return { valeur: null, etat: "inconnu", capteur: null };
-  const tz = getIrrigationSettings().fuseau;
-  const debut = debutJourLocal(now, tz);
-  const pts = all<{ ts: number; valeur: number }>(
-    "SELECT ts, valeur FROM mesure WHERE capteur_id = ? AND champ = ? AND ts >= ? ORDER BY ts", cap.capteur_id, cap.champ, debut,
-  );
-  if (pts.length === 0) return { valeur: null, etat: "inconnu", capteur: cap.nom };
-  let umol = 0; // µmol/m²
-  for (let i = 0; i < pts.length; i++) {
-    const fin = i + 1 < pts.length ? pts[i + 1].ts : now;
-    const dt = Math.min(fin - pts[i].ts, TROU_MAX_MS) / 1000;
-    umol += Math.max(0, pts[i].valeur) * LUX_VERS_PPFD * dt;
-  }
-  const valeur = Math.round(umol / 1e4) / 100; // mol/m², 2 décimales
+  const valeur = dliCapteur(cap.capteur_id, cap.champ, Math.floor(now / 60_000) * 60_000);
+  if (valeur === null) return { valeur: null, etat: "inconnu", capteur: cap.nom };
   let etat: Etat = "inconnu";
   if (p.dli_min !== null || p.dli_max !== null) {
-    const finDeJournee = secondesDepuisMinuit(now, tz) >= HEURE_BILAN_DLI * 3600;
+    const finDeJournee = secondesDepuisMinuit(now, getIrrigationSettings().fuseau) >= HEURE_BILAN_DLI * 3600;
     // Pas d'alerte haute : trop de lumière n'est pas un problème
     etat = p.dli_min !== null && valeur < p.dli_min && finDeJournee ? "bas" : "ok";
   }

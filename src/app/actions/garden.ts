@@ -67,7 +67,7 @@ export async function saveCarre(formData: FormData) {
   for (const cid of sondes) {
     run("INSERT INTO carre_capteur (carre_id, capteur_id) VALUES (?, ?)", carreId, cid);
     // Première mesure tout de suite, sans attendre le prochain message de la sonde
-    for (const l of all<{ champ: string }>("SELECT champ FROM carre_capteur_champ WHERE carre_id = ? AND capteur_id = ?", carreId, cid)) snapshotLive(cid, l.champ);
+    for (const l of all<{ champ: string }>("SELECT champ FROM capteur_metrique WHERE capteur_id = ?", cid)) snapshotLive(cid, l.champ);
   }
   for (const p of all<{ id: number }>("SELECT id FROM plant WHERE carre_id = ?", carreId)) syncPlantNow(p.id);
   syncAllNow().catch(() => {});
