@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Icon from "@/components/Icons";
 import Sidebar from "@/components/Sidebar";
 import UserMenu from "@/components/UserMenu";
 import { requireUser } from "@/lib/auth";
@@ -8,8 +9,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const menu = <UserMenu user={user} logoutAction={logout} avatarAction={setAvatar} />;
   const nouveauPlant = (
-    <Link href="/plants/new" aria-label="Nouveau plant" title="Nouveau plant" className="flex h-9 w-9 items-center justify-center rounded-full bg-green-700 text-2xl leading-none text-white shadow-sm hover:bg-green-800">
-      +
+    <Link href="/plants/new" aria-label="Nouveau plant" title="Nouveau plant" className="flex h-9 w-9 items-center justify-center rounded-full bg-green-700 text-white shadow-sm hover:bg-green-800">
+      <Icon name="plus" className="h-5 w-5" />
     </Link>
   );
   return (
