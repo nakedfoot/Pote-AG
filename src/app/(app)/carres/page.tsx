@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { deleteCarre, saveCarre } from "@/app/actions/garden";
+import Icon from "@/components/Icons";
 import CarreGraphic from "@/components/CarreGraphic";
 import Zoomable from "@/components/Zoomable";
 import { PIED_HAUTEUR_CM, PIED_SECTION_CM, formatDimensions, parseAncienneDimension, surfaceM2 } from "@/lib/carres";
@@ -25,7 +26,7 @@ export default async function CarresPage() {
 
   return (
     <div className="max-w-6xl space-y-6">
-      <h1 className="text-2xl font-semibold">🟩 Carrés potager</h1>
+      <h1 className="flex items-center gap-3 text-3xl"><Icon name="bac" className="h-11 w-11" /> Carrés potager</h1>
 
       <details className="card" open={carres.length === 0}>
         <summary className="cursor-pointer font-semibold">➕ Nouveau carré</summary>
@@ -46,12 +47,12 @@ export default async function CarresPage() {
           const surface = surfaceM2(longueur, largeur);
           return (
             <Zoomable key={c.id} className="card flex flex-col gap-3">
-              <div className="flex items-start justify-between gap-2 pr-9">
+              <div className="planche pr-12">
                 <div className="min-w-0">
-                  <h2 className="truncate font-semibold">{c.nom}</h2>
-                  <p className="truncate text-xs text-muted">📍 {c.zone_nom}</p>
+                  <h2 className="truncate font-serif text-lg font-bold">{c.nom}</h2>
+                  <p className="truncate text-[11px] opacity-90">{c.zone_nom}</p>
                 </div>
-                <span className="shrink-0 rounded-full bg-black/5 px-2 py-0.5 text-xs dark:bg-white/10">🌱 {c.nb_plants}</span>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-xs"><Icon name="zone" className="h-4 w-4" /> {c.nb_plants}</span>
               </div>
               <CarreGraphic longueur={longueur} largeur={largeur} hauteur={c.hauteur_cm} pieds={c.pieds === 1} plants={plants.get(c.id)} />
               <p className="text-xs text-muted">

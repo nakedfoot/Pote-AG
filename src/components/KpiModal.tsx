@@ -2,8 +2,13 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import Icon, { estIcone, type IconName } from "@/components/Icons";
 
 export type LigneKpi = { href?: string; titre: string; sous?: string; detail?: string };
+
+/** Emoji historiques -> illustrations. */
+const ILLUSTRATION: Record<string, IconName> = { "🌱": "carotte", "💧": "goutte", "🚿": "arrosoir", "⚠️": "alerte", "📡": "ondes", "🧺": "tomate" };
+const illustration = (i: string): IconName | null => (estIcone(i) ? i : ILLUSTRATION[i] ?? null);
 
 /** Pastille KPI cliquable : ouvre une fenêtre modale avec le détail des éléments comptés. */
 export default function KpiModal({
@@ -17,12 +22,14 @@ export default function KpiModal({
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
-        className={`card flex w-full items-center gap-3 text-left transition hover:shadow-md ${alerte && valeur > 0 ? "border-amber-400" : ""}`}
+        className={`card flex w-full items-center gap-3 text-left transition hover:-translate-y-0.5 hover:shadow-md ${alerte && valeur > 0 ? "border-amber-400" : ""}`}
         aria-haspopup="dialog"
       >
-        <span className="text-3xl" aria-hidden>{icone}</span>
+        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full border-2 border-border bg-background" aria-hidden>
+          {illustration(icone) ? <Icon name={illustration(icone)!} className="h-10 w-10" /> : <span className="text-3xl">{icone}</span>}
+        </span>
         <div>
-          <div className="text-2xl font-semibold leading-none">{valeur}</div>
+          <div className="font-serif text-3xl font-bold leading-none">{valeur}</div>
           <div className="mt-1 text-xs text-muted">{label}</div>
         </div>
       </button>
@@ -32,7 +39,7 @@ export default function KpiModal({
         className="m-auto w-[min(40rem,calc(100%-2rem))] rounded-xl border border-border bg-card p-0 text-inherit shadow-2xl backdrop:bg-black/50"
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-          <h2 className="font-semibold">{icone} {titre} <span className="font-normal text-muted">· {lignes.length}</span></h2>
+          <h2 className="flex items-center gap-2 font-semibold">{illustration(icone) ? <Icon name={illustration(icone)!} className="h-7 w-7" /> : icone} {titre} <span className="font-normal text-muted">· {lignes.length}</span></h2>
           <button type="button" onClick={() => ref.current?.close()} className="btn-secondary px-2 py-1 text-sm" aria-label="Fermer">✕</button>
         </div>
         <div className="max-h-[70vh] overflow-y-auto px-4 py-2">

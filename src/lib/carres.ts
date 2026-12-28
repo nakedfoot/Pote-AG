@@ -102,6 +102,11 @@ export function devinerType(nom: string, nomScientifique: string | null, hauteur
   return hauteurAdulteCm !== null && hauteurAdulteCm >= 400 ? "arbre" : "herbacee";
 }
 
+/** Type retenu pour un plant : celui choisi à la main, sinon deviné d'après son nom. */
+export function typeDuPlant(p: { type_plante: string | null; nom: string; nom_scientifique: string | null; hauteur_cm: number | null }): TypePlante {
+  return estTypePlante(p.type_plante) ? p.type_plante : devinerType(p.nom, p.nom_scientifique, p.hauteur_cm);
+}
+
 /**
  * Fruitier : les sources botaniques (Perenual, Trefle) indiquent des fruits comestibles, ou bien l'espèce est un
  * fruitier connu d'après son nom ou son nom scientifique (OpenPlantbook ne renseigne pas les parties comestibles).

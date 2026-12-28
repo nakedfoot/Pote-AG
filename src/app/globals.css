@@ -13,6 +13,11 @@
   --titre: #3b551f; /* vert feuillage */
   --ombre: 90 70 30; /* teinte (RGB) des ombres : brun chaud */
   --accent: #b5622f; /* terre cuite */
+  --bois: #b98650;
+  --bois-f: #8c5f33;
+  --menu-haut: #e9d3a3;
+  --menu-bas: #f6eacb;
+  --pastille: rgba(255, 250, 235, 0.85);
 }
 
 /* Mode sombre : classe « dark » posée sur <html> (choix clair / sombre / auto, voir ThemeToggle) */
@@ -27,6 +32,11 @@
   --titre: #b9d38a;
   --ombre: 0 0 0;
   --accent: #e29a63;
+  --bois: #7a5a36;
+  --bois-f: #4a351d;
+  --menu-haut: #2c2a17;
+  --menu-bas: #202314;
+  --pastille: rgba(255, 244, 214, 0.1);
 }
 
 @theme inline {
@@ -65,13 +75,15 @@ body {
   background-attachment: fixed;
 }
 
-/* Titres : serif chaleureux, couleur feuillage */
-h1, h2, h3 {
-  font-family: var(--font-serif);
-  color: var(--titre);
-  letter-spacing: 0.005em;
+/* Titres : serif chaleureux, couleur feuillage (couche « base » : les classes de composants peuvent les surcharger) */
+@layer base {
+  h1, h2, h3 {
+    font-family: var(--font-serif);
+    color: var(--titre);
+    letter-spacing: 0.005em;
+  }
+  h1 { font-weight: 700; }
 }
-h1 { font-weight: 700; }
 
 ::selection { background: rgb(113 149 64 / 0.3); }
 
@@ -89,15 +101,102 @@ h1 { font-weight: 700; }
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950;
   }
   .card {
-    @apply rounded-2xl border border-border bg-card p-4;
-    box-shadow: 0 1px 2px rgb(var(--ombre) / 0.08), 0 6px 16px -8px rgb(var(--ombre) / 0.18);
+    @apply rounded-2xl border-2 border-border bg-card p-4;
+    box-shadow: 0 2px 0 rgb(var(--ombre) / 0.12), 0 10px 18px -12px rgb(var(--ombre) / 0.35);
+    /* Point de croix du sachet de graines : liseré en pointillé à l'intérieur du cadre */
+    outline: 2px dashed rgb(140 95 51 / 0.2);
+    outline-offset: -7px;
   }
   .label {
     @apply mb-1 block text-sm font-medium;
   }
-  /* Menu latéral : lin clair, filet vert */
+
+  /* ---------- Menu latéral en bois ---------- */
   .menu-lateral {
-    background-image: linear-gradient(180deg, rgb(113 149 64 / 0.10), transparent 18rem);
-    border-right-color: var(--border);
+    background: linear-gradient(180deg, var(--menu-haut) 0, var(--menu-bas) 140px, var(--menu-bas) 100%);
+    border-right: 4px solid var(--bois);
+    box-shadow: inset -10px 0 18px -14px rgb(var(--ombre) / 0.4), 4px 0 14px -6px rgb(var(--ombre) / 0.3);
   }
+  .enseigne {
+    @apply relative rounded-2xl px-3 py-3 text-center;
+    background: linear-gradient(180deg, #c99562, #b07a45);
+    border: 3px solid #8c5f33;
+    box-shadow: 0 4px 0 #7a4f27, 0 8px 14px -6px rgb(0 0 0 / 0.4);
+    color: #fff8e6;
+    text-shadow: 0 2px 0 rgb(90 50 10 / 0.55);
+  }
+  .enseigne::before, .enseigne::after {
+    content: ""; position: absolute; top: -18px; width: 3px; height: 19px; background: #7a4f27;
+  }
+  .enseigne::before { left: 26px; }
+  .enseigne::after { right: 26px; }
+  .enseigne small { @apply block text-[11px] uppercase opacity-90; letter-spacing: 0.18em; }
+  .nav-item {
+    @apply relative flex items-center gap-3 rounded-2xl border-2 border-transparent px-2.5 py-1.5 text-[15px] transition-colors hover:bg-white/50 dark:hover:bg-white/5;
+  }
+  .nav-pastille {
+    @apply grid shrink-0 place-items-center rounded-xl;
+    background: var(--pastille);
+    box-shadow: inset 0 0 0 1.5px rgb(140 95 51 / 0.25);
+  }
+  .nav-item-actif {
+    @apply font-bold text-green-800 dark:text-green-300;
+    background: var(--card);
+    border-color: var(--color-green-500);
+    box-shadow: 0 3px 0 rgb(74 106 38 / 0.25), 0 6px 12px -6px rgb(var(--ombre) / 0.35);
+  }
+  .nav-item-actif::after {
+    content: ""; position: absolute; right: 10px; width: 18px; height: 18px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 20C3 9 10 3 21 3c1 11-6 18-17 17Z' fill='%236f9a3a'/%3E%3Cpath d='M4 20 14 10' stroke='%23fff8e6' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .menu-section {
+    @apply mx-1.5 mb-1 mt-4 flex w-full items-center gap-2 text-[11px] font-bold uppercase text-muted;
+    letter-spacing: 0.16em;
+    width: calc(100% - 0.75rem);
+  }
+
+  /* ---------- Vignettes « sachet de graines » ---------- */
+  .sachet {
+    @apply relative overflow-hidden rounded-[1.1rem] border-2 bg-card transition;
+    border-color: var(--bois);
+    box-shadow: 0 2px 0 var(--bois-f), 0 10px 18px -10px rgb(var(--ombre) / 0.45);
+  }
+  .sachet:hover { box-shadow: 0 3px 0 var(--bois-f), 0 14px 22px -10px rgb(var(--ombre) / 0.55); transform: translateY(-1px); }
+  .sachet::after {
+    content: ""; position: absolute; inset: 6px; border-radius: 0.8rem; pointer-events: none;
+    border: 2px dashed rgb(140 95 51 / 0.28);
+  }
+  /* Bandeau coloré dont le bas est dentelé */
+  .sachet-tete {
+    @apply relative flex items-start justify-between px-3.5 pt-2.5 text-white;
+    height: 5.2rem;
+    -webkit-mask: radial-gradient(circle 9px at 9px 100%, transparent 98%, #000) 0 100% / 18px 100% repeat-x;
+    mask: radial-gradient(circle 9px at 9px 100%, transparent 98%, #000) 0 100% / 18px 100% repeat-x;
+  }
+  .sachet-tete b { @apply text-[11px] uppercase; letter-spacing: 0.14em; text-shadow: 0 1px 0 rgb(0 0 0 / 0.25); }
+  .sachet-rond {
+    @apply absolute left-1/2 z-10 grid h-20 w-20 -translate-x-1/2 place-items-center overflow-hidden rounded-full border-[3px] bg-card;
+    top: 2.4rem; border-color: var(--bois);
+    box-shadow: 0 4px 8px -3px rgb(var(--ombre) / 0.5);
+  }
+  .ruban {
+    @apply absolute z-20 text-[11px] font-bold text-white;
+    top: 0.9rem; right: -2.1rem; transform: rotate(38deg); background: #d9644a; padding: 2px 2.2rem; letter-spacing: 0.08em;
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.25);
+  }
+
+  /* ---------- Étiquette de carré : planche de bois ---------- */
+  .planche {
+    @apply flex items-center justify-between rounded-t-[0.9rem] px-3.5 text-[#fff8e6];
+    height: 3rem; margin: -1rem -1rem 0.75rem;
+    background: repeating-linear-gradient(90deg, #c9975f 0 58px, #b98650 58px 60px);
+    border-bottom: 3px solid #8c5f33;
+  }
+  .planche h2 { color: #fff8e6; text-shadow: 0 2px 0 rgb(80 45 10 / 0.5); }
+}
+
+/* Filet ondulé sous les titres de page */
+h1::after {
+  content: ""; display: block; height: 10px; margin-top: 6px; width: min(14rem, 100%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='10'%3E%3Cpath d='M0 5Q15 0 30 5T60 5T90 5T120 5' stroke='%23c9b27a' stroke-width='2' fill='none'/%3E%3C/svg%3E") repeat-x;
 }
