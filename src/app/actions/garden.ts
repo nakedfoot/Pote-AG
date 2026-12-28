@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { RedirectType, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { all, get, run } from "@/lib/db";
 import { derniereHauteur } from "@/lib/queries";
@@ -23,18 +23,20 @@ export async function saveZone(formData: FormData) {
   const id = Number(formData.get("id")) || 0;
   const nom = s(formData, "nom");
   const couleur = s(formData, "couleur") || "#16a34a";
-  if (!nom) redirect("/zones");
+  if (!nom) redirect("/zones", RedirectType.replace);
   if (id) run("UPDATE zone SET nom = ?, couleur = ? WHERE id = ?", nom, couleur, id);
   else run("INSERT INTO zone (nom, couleur) VALUES (?, ?)", nom, couleur);
   syncAllNow().catch(() => {});
-  redirect("/zones");
+  revalidatePath("/", "layout");
+  redirect("/zones", RedirectType.replace);
 }
 
 export async function deleteZone(formData: FormData) {
   await requireUser();
   run("DELETE FROM zone WHERE id = ?", Number(formData.get("id")));
   syncAllNow().catch(() => {});
-  redirect("/zones");
+  revalidatePath("/", "layout");
+  redirect("/zones", RedirectType.replace);
 }
 
 // ---- Carrés ----
@@ -43,7 +45,7 @@ export async function saveCarre(formData: FormData) {
   const id = Number(formData.get("id")) || 0;
   const zone = Number(formData.get("zone_id"));
   const nom = s(formData, "nom");
-  if (!nom || !zone) redirect("/carres");
+  if (!nom || !zone) redirect("/carres", RedirectType.replace);
   const pos = (k: string) => {
     const v = num(formData, k);
     return v !== null && v > 0 ? v : null;
@@ -69,14 +71,16 @@ export async function saveCarre(formData: FormData) {
   }
   for (const p of all<{ id: number }>("SELECT id FROM plant WHERE carre_id = ?", carreId)) syncPlantNow(p.id);
   syncAllNow().catch(() => {});
-  redirect("/carres");
+  revalidatePath("/", "layout");
+  redirect("/carres", RedirectType.replace);
 }
 
 export async function deleteCarre(formData: FormData) {
   await requireUser();
   run("DELETE FROM carre WHERE id = ?", Number(formData.get("id")));
   syncAllNow().catch(() => {});
-  redirect("/carres");
+  revalidatePath("/", "layout");
+  redirect("/carres", RedirectType.replace);
 }
 
 // ---- Plants ----
@@ -84,7 +88,7 @@ export async function savePlant(formData: FormData) {
   await requireUser();
   const id = Number(formData.get("id")) || 0;
   const nom = s(formData, "nom");
-  if (!nom) redirect(id ? `/plants/${id}/edit` : "/plants/new");
+  if (!nom) redirect(id ? `/plants/${id}/edit` : "/plants/new", RedirectType.replace);
 
   // Champs botaniques : seuils, calendrier (mois "3,4,5") et caractéristiques
   const botanique: Record<string, string | number | null> = {};
@@ -164,7 +168,8 @@ export async function savePlant(formData: FormData) {
     run("INSERT INTO plant_hauteur (plant_id, date, hauteur_cm) VALUES (?, ?, ?)", plantId, new Date().toISOString().slice(0, 10), hauteur);
   }
   syncPlantNow(plantId);
-  redirect(`/plants/${plantId}`);
+  revalidatePath("/", "layout");
+  redirect(`/plants/${plantId}`, RedirectType.replace);
 }
 
 export async function addHauteur(formData: FormData) {
@@ -181,7 +186,8 @@ export async function addHauteur(formData: FormData) {
     );
     syncPlantNow(plantId);
   }
-  redirect(`/plants/${plantId}?tab=hauteur`);
+  revalidatePath("/", "layout");
+  redirect(`/plants/${plantId}?tab=hauteur`, RedirectType.replace);
 }
 
 /** Saisie rapide : enregistre une nouvelle hauteur pour chaque plant fourni. Retourne les ids enregistrés. */
@@ -206,7 +212,8 @@ export async function deleteHauteur(formData: FormData) {
   const plantId = Number(formData.get("plant_id"));
   run("DELETE FROM plant_hauteur WHERE id = ? AND plant_id = ?", Number(formData.get("id")), plantId);
   syncPlantNow(plantId);
-  redirect(`/plants/${plantId}?tab=hauteur`);
+  revalidatePath("/", "layout");
+  redirect(`/plants/${plantId}?tab=hauteur`, RedirectType.replace);
 }
 
 export async function deletePlant(formData: FormData) {
@@ -217,7 +224,7 @@ export async function deletePlant(formData: FormData) {
   deleteUpload(photo);
   removePlantNow(id);
   revalidatePath("/", "layout"); // listes, synthèse, calendrier… : plus de plant supprimé en cache
-  redirect("/plants");
+  redirect("/plants", RedirectType.replace);
 }
 
 /** Duplique un plant : toutes ses données, sa photo (copiée) et journal vide. */
@@ -225,7 +232,7 @@ export async function dupliquerPlant(formData: FormData) {
   await requireUser();
   const id = Number(formData.get("id"));
   const src = get<Record<string, string | number | null>>("SELECT * FROM plant WHERE id = ?", id);
-  if (!src) redirect("/");
+  if (!src) redirect("/", RedirectType.replace);
   const cols = Object.keys(src).filter((c) => c !== "id" && c !== "created_at");
   // La copie est décalée sur le carré pour ne pas être cachée sous l'original
   const decale = (v: string | number | null) => (typeof v === "number" ? Math.min(1, v + 0.06) : v);
@@ -236,7 +243,8 @@ export async function dupliquerPlant(formData: FormData) {
   const photo = typeof src.photo === "string" ? src.photo : null;
   if (photo?.startsWith("/uploads/")) run("UPDATE plant SET photo = ? WHERE id = ?", copyUpload(photo, newId), newId);
   syncPlantNow(newId);
-  redirect(`/plants/${newId}/edit`);
+  revalidatePath("/", "layout");
+  redirect(`/plants/${newId}/edit`, RedirectType.replace);
 }
 
 export async function addEvenement(formData: FormData) {
@@ -252,7 +260,8 @@ export async function addEvenement(formData: FormData) {
     nul(s(formData, "commentaire")),
   );
   syncPlantNow(plantId);
-  redirect(`/plants/${plantId}?tab=journal`);
+  revalidatePath("/", "layout");
+  redirect(`/plants/${plantId}?tab=journal`, RedirectType.replace);
 }
 
 /** Action rapide depuis l'accueil : note un arrosage aujourd'hui et rafraîchit la page. */

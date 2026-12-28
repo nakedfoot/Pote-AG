@@ -1,22 +1,32 @@
 @import "tailwindcss";
 
+/*
+ * Thème « jardin de famille » : papier crème, vert sauge, terre cuite, titres en serif.
+ * Les états (ok / trop bas / trop haut) gardent leurs couleurs vives pour rester lisibles.
+ */
 :root {
-  --background: #f6f8f4;
-  --foreground: #1c2a1f;
-  --card: #ffffff;
-  --border: #dfe6da;
-  --muted: #6b7a6e;
+  --background: #f8f2e4; /* papier crème */
+  --foreground: #2e2a1c; /* brun d'encre */
+  --card: #fffcf4;
+  --border: #e4d9bd;
+  --muted: #7b7360;
+  --titre: #3b551f; /* vert feuillage */
+  --ombre: 90 70 30; /* teinte (RGB) des ombres : brun chaud */
+  --accent: #b5622f; /* terre cuite */
 }
 
 /* Mode sombre : classe « dark » posée sur <html> (choix clair / sombre / auto, voir ThemeToggle) */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root.dark {
-  --background: #0f1711;
-  --foreground: #e6efe6;
-  --card: #17221a;
-  --border: #2a3a2d;
-  --muted: #94a597;
+  --background: #1a1c12;
+  --foreground: #f0e9d4;
+  --card: #25281a;
+  --border: #3d4229;
+  --muted: #aaa68b;
+  --titre: #b9d38a;
+  --ombre: 0 0 0;
+  --accent: #e29a63;
 }
 
 @theme inline {
@@ -25,31 +35,69 @@
   --color-card: var(--card);
   --color-border: var(--border);
   --color-muted: var(--muted);
+  --color-terre: var(--accent);
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+
+/* Le « vert » de toute l'appli devient un vert sauge / feuillage plus doux et plus chaud */
+@theme {
+  --color-green-50: #f4f7ea;
+  --color-green-100: #e6eed2;
+  --color-green-200: #d0deae;
+  --color-green-300: #b2c985;
+  --color-green-400: #92b05c;
+  --color-green-500: #719540;
+  --color-green-600: #5b7d2e;
+  --color-green-700: #4a6a26;
+  --color-green-800: #3b551f;
+  --color-green-900: #2f441a;
+  --color-green-950: #18260b;
 }
 
 body {
-  background: var(--background);
   color: var(--foreground);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--background);
+  /* Papier légèrement tacheté, discret */
+  background-image:
+    radial-gradient(circle at 12% 18%, rgb(var(--ombre) / 0.05) 0, transparent 38%),
+    radial-gradient(circle at 88% 82%, rgb(120 150 60 / 0.07) 0, transparent 42%);
+  background-attachment: fixed;
 }
+
+/* Titres : serif chaleureux, couleur feuillage */
+h1, h2, h3 {
+  font-family: var(--font-serif);
+  color: var(--titre);
+  letter-spacing: 0.005em;
+}
+h1 { font-weight: 700; }
+
+::selection { background: rgb(113 149 64 / 0.3); }
 
 @layer components {
   .input {
-    @apply w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-600;
+    @apply w-full rounded-xl border border-border bg-card px-3 py-2 text-sm outline-none transition-shadow focus:border-green-600 focus:ring-2 focus:ring-green-600/40;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-green-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-green-800 disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium transition-colors hover:bg-green-600/10;
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950;
   }
   .card {
-    @apply rounded-xl border border-border bg-card p-4 shadow-sm;
+    @apply rounded-2xl border border-border bg-card p-4;
+    box-shadow: 0 1px 2px rgb(var(--ombre) / 0.08), 0 6px 16px -8px rgb(var(--ombre) / 0.18);
   }
   .label {
     @apply mb-1 block text-sm font-medium;
+  }
+  /* Menu latéral : lin clair, filet vert */
+  .menu-lateral {
+    background-image: linear-gradient(180deg, rgb(113 149 64 / 0.10), transparent 18rem);
+    border-right-color: var(--border);
   }
 }

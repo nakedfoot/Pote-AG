@@ -60,7 +60,7 @@ export default async function PlantPage({ params, searchParams }: PageProps<"/pl
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/plants/${p.id}/edit`} className="btn-secondary">Modifier</Link>
+          <Link href={`/plants/${p.id}/edit`} replace className="btn-secondary">Modifier</Link>
           <form action={dupliquerPlant}>
             <input type="hidden" name="id" value={p.id} />
             <button className="btn-secondary" title="Crée une copie avec les mêmes données et capteurs (journal vide)">Dupliquer</button>
@@ -218,7 +218,7 @@ function Botanique({ p }: { p: PlantFull }) {
   if (!aCalendrier && caracs.length === 0 && !p.description && !p.nom_scientifique) {
     return (
       <section className="card text-sm text-muted">
-        Calendrier et caractéristiques non renseignés. <Link href={`/plants/${p.id}/edit`} className="underline">Les compléter</Link> (saisie ou sources botaniques).
+        Calendrier et caractéristiques non renseignés. <Link href={`/plants/${p.id}/edit`} replace className="underline">Les compléter</Link> (saisie ou sources botaniques).
       </section>
     );
   }

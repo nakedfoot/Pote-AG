@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#15803d",
+  themeColor: "#4a6a26",
 };
 
 /** Appliqué avant l'affichage pour éviter un flash : choix mémorisé, sinon réglage du système. */

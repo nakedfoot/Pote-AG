@@ -10,7 +10,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <form action={login} className="card w-full max-w-sm space-y-4">
-        <h1 className="text-2xl font-semibold">🌱 Potager</h1>
+        <h1 className="text-2xl font-semibold">🌻 Potager</h1>
         {sp.err && <p className="rounded-lg bg-red-100 p-2 text-sm text-red-700">Email ou mot de passe incorrect.</p>}
         <div>
           <label className="label" htmlFor="email">Email</label>

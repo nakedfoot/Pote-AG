@@ -10,7 +10,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <form action={setupAdmin} className="card w-full max-w-sm space-y-4">
-        <h1 className="text-2xl font-semibold">🌱 Bienvenue !</h1>
+        <h1 className="text-2xl font-semibold">🌻 Bienvenue !</h1>
         <p className="text-sm text-muted">Créez le compte administrateur pour démarrer.</p>
         {sp.err && <p className="rounded-lg bg-red-100 p-2 text-sm text-red-700">Email requis et mot de passe de 8 caractères minimum.</p>}
         <div>
