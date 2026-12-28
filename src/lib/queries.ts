@@ -105,11 +105,16 @@ export function plantMesures(p: Plant): PlantMesure[] {
   });
 }
 
-export function plantAssoc(plantId: number): Partial<Record<MetricKey, string>> {
-  const out: Partial<Record<MetricKey, string>> = {};
-  for (const r of all<{ capteur_id: number; metrique: MetricKey; champ: string }>(
-    "SELECT capteur_id, metrique, champ FROM plant_capteur WHERE plant_id = ?", plantId,
-  )) out[r.metrique] = `${r.capteur_id}|${r.champ}`;
+export type SondeCarre = { id: number; nom: string; modele: string | null };
+/** Sondes (appareils non commutables) disponibles pour être posées sur un carré. */
+export const listSondesDisponibles = () =>
+  all<SondeCarre>("SELECT id, friendly_name nom, modele FROM capteur WHERE commutable = 0 ORDER BY friendly_name");
+/** Sondes posées sur chaque carré : carre_id -> ids de sondes. */
+export function sondesParCarre(): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  for (const r of all<{ carre_id: number; capteur_id: number }>("SELECT carre_id, capteur_id FROM carre_capteur")) {
+    out.set(r.carre_id, [...(out.get(r.carre_id) ?? []), r.capteur_id]);
+  }
   return out;
 }
 

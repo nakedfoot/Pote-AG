@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
+import { Z2M_FIELD_HINTS, type MetricKey } from "./metrics";
 
 export const DATA_DIR = path.resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR ?? "./data");
 
@@ -228,7 +229,46 @@ const MIGRATIONS: string[] = [
   ALTER TABLE plant ADD COLUMN duree_pousse_semaines REAL;
   ALTER TABLE plant ADD COLUMN date_plantation_prevue TEXT;
   `,
+  // v20 : les sondes sont rattachées aux carrés (plusieurs sondes par carré, une sonde dans plusieurs carrés), plus aux plants.
+  // `plant_capteur` devient une vue (voir VUES) : chaque plant hérite des sondes de son carré.
+  `
+  CREATE TABLE carre_capteur (
+    carre_id INTEGER NOT NULL REFERENCES carre(id) ON DELETE CASCADE,
+    capteur_id INTEGER NOT NULL REFERENCES capteur(id) ON DELETE CASCADE,
+    PRIMARY KEY (carre_id, capteur_id)
+  );
+  INSERT OR IGNORE INTO carre_capteur (carre_id, capteur_id)
+    SELECT DISTINCT p.carre_id, pc.capteur_id FROM plant_capteur pc JOIN plant p ON p.id = pc.plant_id WHERE p.carre_id IS NOT NULL;
+  DROP TABLE plant_capteur;
+  `,
 ];
+
+/**
+ * Vues recréées à chaque ouverture (elles dépendent de Z2M_FIELD_HINTS) :
+ * - carre_capteur_champ : pour chaque sonde d'un carré, le champ déclaré qui fournit chaque métrique ;
+ * - plant_capteur : la même chose vue depuis chaque plant du carré.
+ */
+function vues(): string {
+  const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
+  const cases = (Object.keys(Z2M_FIELD_HINTS) as MetricKey[])
+    .map((m) => `WHEN champ IN (${Z2M_FIELD_HINTS[m].map(quote).join(", ")}) THEN ${quote(m)}`)
+    .join(" ");
+  return `
+  DROP VIEW IF EXISTS plant_capteur;
+  DROP VIEW IF EXISTS carre_capteur_champ;
+  CREATE VIEW carre_capteur_champ AS
+    SELECT carre_id, capteur_id, metrique, MIN(champ) AS champ FROM (
+      SELECT carre_id, capteur_id, champ, CASE ${cases} END AS metrique FROM (
+        SELECT cc.carre_id, cc.capteur_id, json_extract(j.value, '$.champ') AS champ
+        FROM carre_capteur cc
+        JOIN capteur c ON c.id = cc.capteur_id
+        JOIN json_each(CASE WHEN json_valid(c.champs) THEN c.champs ELSE '[]' END) j
+      )
+    ) WHERE metrique IS NOT NULL GROUP BY carre_id, capteur_id, metrique;
+  CREATE VIEW plant_capteur AS
+    SELECT p.id AS plant_id, v.capteur_id, v.metrique, v.champ
+    FROM plant p JOIN carre_capteur_champ v ON v.carre_id = p.carre_id;`;
+}
 
 const g = globalThis as unknown as { __db?: DatabaseSync };
 
@@ -248,6 +288,7 @@ function open(): DatabaseSync {
       throw e;
     }
   }
+  db.exec(vues());
   return db;
 }
 

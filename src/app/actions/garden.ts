@@ -3,12 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { get, run } from "@/lib/db";
+import { all, get, run } from "@/lib/db";
 import { derniereHauteur } from "@/lib/queries";
 import { removePlantNow, snapshotLive, syncAllNow, syncPlantNow } from "@/lib/mqtt-service";
 import { copyUpload, deleteUpload, saveUpload } from "@/lib/image";
 import { FIELD_KEYS, ajouterSemaines, formatMois, MOIS_COLS, NUMBER_FIELDS, parseMois, parseSourcesData } from "@/lib/botanique";
-import { METRIC_KEYS } from "@/lib/metrics";
 import { estTypePlante, formatDimensions } from "@/lib/carres";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -55,8 +54,20 @@ export async function saveCarre(formData: FormData) {
   const dim = formatDimensions(longueur, largeur, hauteur);
   const expo = nul(s(formData, "exposition"));
   const pieds = formData.get("pieds") ? 1 : 0;
+  let carreId = id;
   if (id) run("UPDATE carre SET zone_id = ?, nom = ?, dimensions = ?, longueur_cm = ?, largeur_cm = ?, hauteur_cm = ?, pieds = ?, exposition = ? WHERE id = ?", zone, nom, dim, longueur, largeur, hauteur, pieds, expo, id);
-  else run("INSERT INTO carre (zone_id, nom, dimensions, longueur_cm, largeur_cm, hauteur_cm, pieds, exposition) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", zone, nom, dim, longueur, largeur, hauteur, pieds, expo);
+  else carreId = Number(run("INSERT INTO carre (zone_id, nom, dimensions, longueur_cm, largeur_cm, hauteur_cm, pieds, exposition) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", zone, nom, dim, longueur, largeur, hauteur, pieds, expo).lastInsertRowid);
+
+  // Sondes du carré : plusieurs par carré, et une même sonde peut servir à plusieurs carrés
+  const sondes = [...new Set(formData.getAll("capteur_ids").map(Number).filter((n) => Number.isInteger(n) && n > 0))]
+    .filter((cid) => get("SELECT 1 FROM capteur WHERE id = ? AND commutable = 0", cid));
+  run("DELETE FROM carre_capteur WHERE carre_id = ?", carreId);
+  for (const cid of sondes) {
+    run("INSERT INTO carre_capteur (carre_id, capteur_id) VALUES (?, ?)", carreId, cid);
+    // Première mesure tout de suite, sans attendre le prochain message de la sonde
+    for (const l of all<{ champ: string }>("SELECT champ FROM carre_capteur_champ WHERE carre_id = ? AND capteur_id = ?", carreId, cid)) snapshotLive(cid, l.champ);
+  }
+  for (const p of all<{ id: number }>("SELECT id FROM plant WHERE carre_id = ?", carreId)) syncPlantNow(p.id);
   syncAllNow().catch(() => {});
   redirect("/carres");
 }
@@ -147,14 +158,6 @@ export async function savePlant(formData: FormData) {
   }
   if (previousPhoto && previousPhoto !== photo) deleteUpload(previousPhoto);
 
-  // Association des capteurs : un champ de capteur par métrique ("capteurId|champ")
-  run("DELETE FROM plant_capteur WHERE plant_id = ?", plantId);
-  for (const k of METRIC_KEYS) {
-    const [cid, champ] = s(formData, `capteur_${k}`).split("|");
-    if (!cid || !champ) continue;
-    run("INSERT INTO plant_capteur (plant_id, capteur_id, metrique, champ) VALUES (?, ?, ?, ?)", plantId, Number(cid), k, champ);
-    snapshotLive(Number(cid), champ);
-  }
   // Hauteur mesurée : une nouvelle entrée d'historique si la valeur a changé
   const hauteur = num(formData, "hauteur_actuelle");
   if (hauteur !== null && hauteur > 0 && derniereHauteur(plantId)?.hauteur_cm !== hauteur) {
@@ -217,7 +220,7 @@ export async function deletePlant(formData: FormData) {
   redirect("/plants");
 }
 
-/** Duplique un plant : toutes ses données, sa photo (copiée) et ses capteurs Zigbee ; journal vide. */
+/** Duplique un plant : toutes ses données, sa photo (copiée) et journal vide. */
 export async function dupliquerPlant(formData: FormData) {
   await requireUser();
   const id = Number(formData.get("id"));
@@ -232,11 +235,6 @@ export async function dupliquerPlant(formData: FormData) {
   // Photo téléversée : copie du fichier, pour que supprimer l'un des plants n'efface pas la photo de l'autre
   const photo = typeof src.photo === "string" ? src.photo : null;
   if (photo?.startsWith("/uploads/")) run("UPDATE plant SET photo = ? WHERE id = ?", copyUpload(photo, newId), newId);
-  run(
-    "INSERT INTO plant_capteur (plant_id, capteur_id, metrique, champ) SELECT ?, capteur_id, metrique, champ FROM plant_capteur WHERE plant_id = ?",
-    newId,
-    id,
-  );
   syncPlantNow(newId);
   redirect(`/plants/${newId}/edit`);
 }

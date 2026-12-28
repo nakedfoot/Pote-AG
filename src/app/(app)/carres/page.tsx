@@ -4,7 +4,7 @@ import CarreGraphic from "@/components/CarreGraphic";
 import Zoomable from "@/components/Zoomable";
 import { PIED_HAUTEUR_CM, PIED_SECTION_CM, formatDimensions, parseAncienneDimension, surfaceM2 } from "@/lib/carres";
 import { plantsParCarre } from "@/lib/carre-plants";
-import { listCarres, listZones } from "@/lib/queries";
+import { listCarres, listSondesDisponibles, listZones, sondesParCarre, type SondeCarre } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,8 @@ export default async function CarresPage() {
   const zones = listZones();
   const carres = listCarres();
   const plants = plantsParCarre(carres);
+  const sondes = listSondesDisponibles();
+  const sondesCarre = sondesParCarre();
   if (zones.length === 0) {
     return (
       <div className="max-w-3xl space-y-4">
@@ -28,7 +30,7 @@ export default async function CarresPage() {
       <details className="card" open={carres.length === 0}>
         <summary className="cursor-pointer font-semibold">➕ Nouveau carré</summary>
         <form action={saveCarre} className="mt-3">
-          <CarreFields zones={zones} />
+          <CarreFields zones={zones} sondes={sondes} />
           <button className="btn mt-3">Ajouter</button>
         </form>
       </details>
@@ -58,12 +60,15 @@ export default async function CarresPage() {
                 {c.pieds === 1 && " · sur pieds"}
                 {c.exposition && ` · ${c.exposition}`}
               </p>
+              {(sondesCarre.get(c.id)?.length ?? 0) > 0 && (
+                <p className="text-xs text-muted">📡 {sondes.filter((x) => sondesCarre.get(c.id)?.includes(x.id)).map((x) => x.nom).join(", ")}</p>
+              )}
               {ancien && <p className="text-xs text-amber-700">Cotes reprises de « {c.dimensions} » : enregistrez pour les confirmer.</p>}
               <details className="mt-auto border-t border-border pt-2">
                 <summary className="cursor-pointer text-sm text-muted hover:text-foreground">Modifier</summary>
                 <form action={saveCarre} className="mt-3">
                   <input type="hidden" name="id" value={c.id} />
-                  <CarreFields zones={zones} c={{ ...c, longueur_cm: longueur, largeur_cm: largeur }} />
+                  <CarreFields zones={zones} sondes={sondes} choisies={sondesCarre.get(c.id) ?? []} c={{ ...c, longueur_cm: longueur, largeur_cm: largeur }} />
                   <button className="btn-secondary mt-3 w-full">Enregistrer</button>
                 </form>
                 <form action={deleteCarre} className="mt-2">
@@ -79,7 +84,7 @@ export default async function CarresPage() {
   );
 }
 
-function CarreFields({ zones, c }: { zones: { id: number; nom: string }[]; c?: { zone_id: number; nom: string; longueur_cm: number | null; largeur_cm: number | null; hauteur_cm: number | null; pieds: number; exposition: string | null } }) {
+function CarreFields({ zones, sondes, choisies = [], c }: { zones: { id: number; nom: string }[]; sondes: SondeCarre[]; choisies?: number[]; c?: { zone_id: number; nom: string; longueur_cm: number | null; largeur_cm: number | null; hauteur_cm: number | null; pieds: number; exposition: string | null } }) {
   return (
     <div className="grid grid-cols-3 gap-2">
       <div className="col-span-3 sm:col-span-1">
@@ -112,6 +117,22 @@ function CarreFields({ zones, c }: { zones: { id: number; nom: string }[]; c?: {
         <label className="label">Exposition</label>
         <input name="exposition" defaultValue={c?.exposition ?? ""} placeholder="ex. Plein soleil" className="input" />
       </div>
+      <fieldset className="col-span-3">
+        <legend className="label">📡 Sondes du carré</legend>
+        {sondes.length === 0 ? (
+          <p className="text-xs text-muted">Aucune sonde détectée (MQTT / Zigbee2MQTT).</p>
+        ) : (
+          <div className="grid gap-1 sm:grid-cols-2">
+            {sondes.map((x) => (
+              <label key={x.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="capteur_ids" value={x.id} defaultChecked={choisies.includes(x.id)} />
+                <span className="truncate">{x.nom}</span>
+              </label>
+            ))}
+          </div>
+        )}
+        <p className="mt-1 text-xs text-muted">Les plants du carré héritent de ces sondes. Une même sonde peut être cochée sur plusieurs carrés.</p>
+      </fieldset>
     </div>
   );
 }

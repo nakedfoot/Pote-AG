@@ -44,7 +44,7 @@ function infoChamp(champ: string, unites: Map<string, string | null>) {
   return { label: champ.replace(/_/g, " "), icone: "📈", unite: unites.get(champ) ?? "" };
 }
 
-/** Une entrée par sonde (appareil Zigbee2MQTT non commutable, associé à au moins un plant). */
+/** Une entrée par sonde (appareil Zigbee2MQTT non commutable, posé sur au moins un carré). */
 export function listSondes(): Sonde[] {
   const rows = all<{ id: number; friendly_name: string; modele: string | null; champs: string; dernier_contact: string | null }>(
     "SELECT id, friendly_name, modele, champs, dernier_contact FROM capteur WHERE commutable = 0 ORDER BY friendly_name",
@@ -52,13 +52,15 @@ export function listSondes(): Sonde[] {
   const out: Sonde[] = [];
   for (const r of rows) {
     const live = getLive(r.friendly_name);
-    const lies = all<{ plant: string; carre: string | null }>(
-      `SELECT DISTINCT p.nom AS plant, ca.nom AS carre FROM plant_capteur pc
-       JOIN plant p ON p.id = pc.plant_id LEFT JOIN carre ca ON ca.id = p.carre_id
-       WHERE pc.capteur_id = ? ORDER BY p.nom`,
+    const carres = all<{ nom: string }>(
+      "SELECT ca.nom FROM carre_capteur cc JOIN carre ca ON ca.id = cc.carre_id WHERE cc.capteur_id = ? ORDER BY ca.nom",
       r.id,
-    );
-    if (lies.length === 0) continue; // seulement les sondes paramétrées sur des plants
+    ).map((c) => c.nom);
+    if (carres.length === 0) continue; // seulement les sondes posées sur un carré
+    const plants = all<{ nom: string }>(
+      `SELECT p.nom FROM plant p JOIN carre_capteur cc ON cc.carre_id = p.carre_id WHERE cc.capteur_id = ? ORDER BY p.nom`,
+      r.id,
+    ).map((p) => p.nom);
 
     let declares: { champ: string; unite: string | null }[] = [];
     try { declares = JSON.parse(r.champs || "[]"); } catch { /* champs illisibles : on se rabat sur le direct */ }
@@ -79,8 +81,8 @@ export function listSondes(): Sonde[] {
       signal: live?.values.linkquality ?? null,
       tension: live?.values.voltage ?? null,
       champs,
-      carres: [...new Set(lies.map((l) => l.carre).filter((c): c is string => !!c))],
-      plants: lies.map((l) => l.plant),
+      carres,
+      plants,
     });
   }
   return out;

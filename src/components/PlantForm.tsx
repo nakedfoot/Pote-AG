@@ -9,9 +9,8 @@ import {
   CARAC_KEYS, CARACS, FIELD_KEYS, MOIS_COLS, PROVIDERS, ajouterSemaines, parseMois, parseSourcesData, versTexte,
   type FieldKey, type Fiche, type ProviderId, type SourcesData,
 } from "@/lib/botanique";
-import { METRICS, METRIC_KEYS, STATUTS, Z2M_FIELD_HINTS, type MetricKey } from "@/lib/metrics";
+import { METRICS, METRIC_KEYS, STATUTS } from "@/lib/metrics";
 import type { Carre, Plant, Zone } from "@/lib/queries";
-import type { CapteurView } from "@/lib/mqtt-service";
 import type { Suggestion } from "@/lib/sources";
 
 type Props = {
@@ -20,8 +19,6 @@ type Props = {
   carres: (Carre & { zone_nom: string })[];
   /** Au moins une source botanique active */
   hasSources: boolean;
-  /** Associations existantes : métrique -> "capteurId|champ" */
-  assoc: Partial<Record<MetricKey, string>>;
   /** Dernière hauteur mesurée (cm) */
   hauteurActuelle?: number | null;
 };
@@ -38,7 +35,7 @@ type Collecte = {
 
 const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export default function PlantForm({ plant, zones, carres, hasSources, assoc, hauteurActuelle }: Props) {
+export default function PlantForm({ plant, zones, carres, hasSources, hauteurActuelle }: Props) {
   const today = new Date().toISOString().slice(0, 10);
   const [initial] = useState(() => parseSourcesData(plant?.sources_data));
   const [nom, setNom] = useState(plant?.nom ?? "");
@@ -387,7 +384,6 @@ export default function PlantForm({ plant, zones, carres, hasSources, assoc, hau
         </div>
       </section>
 
-      <CapteursPicker assoc={assoc} />
 
       <section className="card space-y-2">
         <h2 className="font-semibold">Notes</h2>
@@ -463,103 +459,5 @@ function PlantSearch({ onPick, busy }: { onPick: (s: Suggestion) => void; busy: 
         <p className="text-xs text-muted">Aucun résultat. Vous pouvez saisir les informations manuellement.</p>
       )}
     </div>
-  );
-}
-
-// ---------- Association des capteurs Zigbee2MQTT ----------
-function CapteursPicker({ assoc }: { assoc: Partial<Record<MetricKey, string>> }) {
-  const [capteurs, setCapteurs] = useState<CapteurView[]>([]);
-  const [status, setStatus] = useState<{ configured: boolean; connected: boolean } | null>(null);
-  const [sel, setSel] = useState<Partial<Record<MetricKey, string>>>(assoc);
-  const [watch, setWatch] = useState<{ metric: MetricKey; baseline: Record<number, number> } | null>(null);
-  const watchRef = useRef(watch);
-  useEffect(() => {
-    watchRef.current = watch;
-  }, [watch]);
-
-  useEffect(() => {
-    let stop = false;
-    async function poll() {
-      try {
-        const res = await fetch("/api/capteurs", { cache: "no-store" });
-        if (!res.ok || stop) return;
-        const json = (await res.json()) as { status: { configured: boolean; connected: boolean }; capteurs: CapteurView[] };
-        setStatus(json.status);
-        setCapteurs(json.capteurs);
-        const w = watchRef.current;
-        if (w) {
-          for (const c of json.capteurs) {
-            if (c.ts && c.ts > (w.baseline[c.id] ?? 0)) {
-              const f = c.champs.find((x) => Z2M_FIELD_HINTS[w.metric].includes(x.champ) && x.valeur !== null);
-              if (f) {
-                setSel((s) => ({ ...s, [w.metric]: `${c.id}|${f.champ}` }));
-                setWatch(null);
-                break;
-              }
-            }
-          }
-        }
-      } catch {
-        /* réseau indisponible : on réessaiera */
-      }
-    }
-    poll();
-    const t = setInterval(poll, 3000);
-    return () => {
-      stop = true;
-      clearInterval(t);
-    };
-  }, []);
-
-  const options = (metric: MetricKey) => {
-    const hints = Z2M_FIELD_HINTS[metric];
-    const flat = capteurs.flatMap((c) => c.champs.map((f) => ({ c, f })));
-    const fmt = ({ c, f }: (typeof flat)[number]) => (
-      <option key={`${c.id}|${f.champ}`} value={`${c.id}|${f.champ}`}>
-        {c.friendly_name} — {f.champ} ({f.valeur === null ? "—" : `${f.valeur} ${f.unite ?? ""}`.trim()})
-      </option>
-    );
-    return (
-      <>
-        <option value="">— Aucun —</option>
-        <optgroup label="Suggestions">{flat.filter((x) => hints.includes(x.f.champ)).map(fmt)}</optgroup>
-        <optgroup label="Autres champs">{flat.filter((x) => !hints.includes(x.f.champ)).map(fmt)}</optgroup>
-      </>
-    );
-  };
-
-  const liveValue = (v?: string) => {
-    if (!v) return null;
-    const [id, champ] = v.split("|");
-    const f = capteurs.find((c) => c.id === Number(id))?.champs.find((x) => x.champ === champ);
-    return f && f.valeur !== null ? `${f.valeur} ${f.unite ?? ""}` : null;
-  };
-
-  return (
-    <section className="card space-y-4">
-      <h2 className="font-semibold">4. Capteurs Zigbee2MQTT <span className="text-xs font-normal text-muted">(optionnels)</span></h2>
-      {status && !status.configured && <p className="text-xs text-muted">MQTT non configuré : <Link href="/settings/mqtt" className="underline">renseigner le serveur</Link>.</p>}
-      {status?.configured && !status.connected && <p className="text-xs text-red-600">MQTT déconnecté : la liste des capteurs peut être incomplète.</p>}
-      {status?.connected && capteurs.length === 0 && <p className="text-xs text-muted">Aucun capteur détecté pour l&apos;instant.</p>}
-      <div className="space-y-3">
-        {METRIC_KEYS.map((k) => (
-          <div key={k} className="grid grid-cols-[1fr_auto] items-center gap-2 text-sm sm:grid-cols-[11rem_1fr_auto]">
-            <span className="col-span-2 sm:col-span-1">{METRICS[k].icone} {METRICS[k].label}</span>
-            <div className="min-w-0">
-              <select name={`capteur_${k}`} value={sel[k] ?? ""} onChange={(e) => setSel({ ...sel, [k]: e.target.value })} className="input">
-                {options(k)}
-              </select>
-              {liveValue(sel[k]) && <div className="mt-1 text-xs text-green-700">Valeur actuelle : {liveValue(sel[k])}</div>}
-              {watch?.metric === k && <div className="mt-1 text-xs text-amber-600">En attente d&apos;un message du capteur… (réveillez-le, ex. appui sur le bouton)</div>}
-            </div>
-            {watch?.metric === k ? (
-              <button type="button" className="btn-secondary text-xs" onClick={() => setWatch(null)}>Annuler</button>
-            ) : (
-              <button type="button" className="btn-secondary text-xs" onClick={() => setWatch({ metric: k, baseline: Object.fromEntries(capteurs.map((c) => [c.id, c.ts ?? 0])) })}>Détecter</button>
-            )}
-          </div>
-        ))}
-      </div>
-    </section>
   );
 }

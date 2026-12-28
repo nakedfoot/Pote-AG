@@ -130,7 +130,7 @@ function Resume({ p, status }: { p: PlantFull; status: ReturnType<typeof plantSt
       <section className="card">
         <h2 className="mb-3 font-semibold">Mesures en direct</h2>
         {status.mesures.length === 0 ? (
-          <p className="text-sm text-muted">Aucun capteur associé. <Link href={`/plants/${p.id}/edit`} className="underline">Associer des capteurs</Link></p>
+          <p className="text-sm text-muted">Aucune sonde sur le carré de ce plant. <Link href="/carres" className="underline">Associer des sondes à un carré</Link></p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {status.mesures.map((m) => {
@@ -331,7 +331,7 @@ function Historique({ p, range, href }: { p: PlantFull; range: Range; href: (t: 
         ))}
       </div>
       {series.length === 0 ? (
-        <p className="card text-sm text-muted">Aucun capteur associé. <Link href={`/plants/${p.id}/edit`} className="underline">Associer des capteurs</Link></p>
+        <p className="card text-sm text-muted">Aucune sonde sur le carré de ce plant. <Link href="/carres" className="underline">Associer des sondes à un carré</Link></p>
       ) : (
         series.map((s) => {
           const vs = s.points.map((x) => x.v);
