@@ -32,11 +32,14 @@ export async function saveCanal(_: ActionResult | null, f: FormData): Promise<Ac
   await requireUser();
   const id = Number(str(f, "id")) || null;
   const nom = str(f, "nom");
-  const capteurId = Number(str(f, "capteur_id")) || null;
+  const [idStr, voieStr = ""] = str(f, "vanne").split("|");
+  const capteurId = Number(idStr) || null;
+  const voie = voieStr || null;
   const carres = [...new Set(f.getAll("carre").map(Number).filter((n) => Number.isInteger(n) && n > 0))];
   if (!nom) return { ok: false, message: "Le nom du canal est obligatoire." };
-  if (!capteurId || !get("SELECT 1 FROM capteur WHERE id = ? AND commutable = 1", capteurId)) return { ok: false, message: "Choisissez une vanne Zigbee." };
-  if (get("SELECT 1 FROM irrigation_canal WHERE capteur_id = ? AND id IS NOT ?", capteurId, id)) return { ok: false, message: "Cette vanne est déjà utilisée par un autre canal." };
+  const cap = capteurId ? get<{ voies: string }>("SELECT voies FROM capteur WHERE id = ? AND commutable = 1", capteurId) : undefined;
+  if (!capteurId || !cap || !cap.voies.split(",").includes(voie ?? "")) return { ok: false, message: "Choisissez une vanne Zigbee." };
+  if (get("SELECT 1 FROM irrigation_canal WHERE capteur_id = ? AND voie IS ? AND id IS NOT ?", capteurId, voie, id)) return { ok: false, message: "Cette vanne est déjà utilisée par un autre canal." };
   if (carres.length === 0) return { ok: false, message: "Affectez au moins un carré au canal (il fournit les mesures d'humidité)." };
   const plages = plagesDuFormulaire(f);
   if (typeof plages === "string") return { ok: false, message: plages };
@@ -58,11 +61,11 @@ export async function saveCanal(_: ActionResult | null, f: FormData): Promise<Ac
     const avant = getCanal(id);
     if (!avant) return { ok: false, message: "Canal introuvable." };
     const kReset = parseConfig(avant.config).min_par_point !== cfg.min_par_point; // l'utilisateur change la valeur de départ : on repart de zéro
-    run("UPDATE irrigation_canal SET nom = ?, capteur_id = ?, config = ?, k_appris = CASE WHEN ? THEN NULL ELSE k_appris END WHERE id = ?", nom, capteurId, JSON.stringify(cfg), kReset ? 1 : 0, id);
+    run("UPDATE irrigation_canal SET nom = ?, capteur_id = ?, voie = ?, config = ?, k_appris = CASE WHEN ? THEN NULL ELSE k_appris END WHERE id = ?", nom, capteurId, voie, JSON.stringify(cfg), kReset ? 1 : 0, id);
     run("DELETE FROM irrigation_canal_carre WHERE canal_id = ?", id);
     for (const c of carres) run("INSERT INTO irrigation_canal_carre (canal_id, carre_id) VALUES (?, ?)", id, c);
   } else {
-    const r = run("INSERT INTO irrigation_canal (nom, capteur_id, config) VALUES (?, ?, ?)", nom, capteurId, JSON.stringify(cfg));
+    const r = run("INSERT INTO irrigation_canal (nom, capteur_id, voie, config) VALUES (?, ?, ?, ?)", nom, capteurId, voie, JSON.stringify(cfg));
     for (const c of carres) run("INSERT INTO irrigation_canal_carre (canal_id, carre_id) VALUES (?, ?)", Number(r.lastInsertRowid), c);
   }
   rafraichir();

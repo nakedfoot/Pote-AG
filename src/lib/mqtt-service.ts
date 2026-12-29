@@ -73,9 +73,12 @@ export function publishCommand(friendlyName: string, payload: Record<string, unk
   return true;
 }
 
-/** Dernier état ON/OFF connu d'un appareil (null si jamais reçu). */
-export function deviceState(friendlyName: string): string | null {
-  return st().live.get(friendlyName)?.etats?.state ?? null;
+/** Nom de la propriété ON/OFF d'une voie : `state` (appareil à une voie) ou `state_l1`, `state_l2`… */
+export const propEtat = (voie: string | null | undefined) => (voie ? `state_${voie}` : "state");
+
+/** Dernier état ON/OFF connu d'une voie d'un appareil (null si jamais reçu). */
+export function deviceState(friendlyName: string, voie: string | null = null): string | null {
+  return st().live.get(friendlyName)?.etats?.[propEtat(voie)] ?? null;
 }
 
 /** Extrait les champs numériques d'un `definition.exposes` Zigbee2MQTT (récursif). */
@@ -90,14 +93,18 @@ function numericExposes(exposes: unknown, out: ChampInfo[] = []): ChampInfo[] {
   return out;
 }
 
-/** Vrai si l'appareil expose un interrupteur (propriété `state` ON/OFF) : vanne, prise… */
-function hasSwitch(exposes: unknown): boolean {
-  if (!Array.isArray(exposes)) return false;
+/**
+ * Voies commutables d'un appareil (vanne, prise…) : « » pour l'unique interrupteur `state`,
+ * « l1 », « l2 »… pour un module à plusieurs voies (`state_l1`, `state_l2`).
+ */
+function switchVoies(exposes: unknown, out: string[] = []): string[] {
+  if (!Array.isArray(exposes)) return out;
   for (const e of exposes as Record<string, unknown>[]) {
-    if (e.property === "state" && e.value_on === "ON") return true;
-    if (Array.isArray(e.features) && hasSwitch(e.features)) return true;
+    const m = typeof e.property === "string" ? /^state(?:_(\w+))?$/.exec(e.property) : null;
+    if (m && e.value_on === "ON" && !out.includes(m[1] ?? "")) out.push(m[1] ?? "");
+    if (Array.isArray(e.features)) switchVoies(e.features, out);
   }
-  return false;
+  return out;
 }
 
 function handleDevices(payload: Buffer) {
@@ -113,16 +120,18 @@ function handleDevices(payload: Buffer) {
     if (d.type === "Coordinator" || typeof d.friendly_name !== "string") continue;
     const champs = numericExposes(d.definition?.exposes).filter((c) => !["linkquality", "voltage", "battery"].includes(c.champ));
     const modele = d.definition?.model ?? null;
-    const commutable = hasSwitch(d.definition?.exposes) ? 1 : 0;
+    const voiesList = switchVoies(d.definition?.exposes).sort();
+    const commutable = voiesList.length > 0 ? 1 : 0;
+    const voies = voiesList.join(","); // « » = interrupteur unique
     const ieee = d.ieee_address ?? null;
     const known = ieee ? get<{ id: number }>("SELECT id FROM capteur WHERE ieee_addr = ?", ieee) : undefined;
     if (known) {
-      run("UPDATE capteur SET friendly_name = ?, modele = ?, champs = ?, commutable = ? WHERE id = ?", d.friendly_name, modele, JSON.stringify(champs), commutable, known.id);
+      run("UPDATE capteur SET friendly_name = ?, modele = ?, champs = ?, commutable = ?, voies = ? WHERE id = ?", d.friendly_name, modele, JSON.stringify(champs), commutable, voies, known.id);
     } else {
       run(
-        `INSERT INTO capteur (friendly_name, ieee_addr, modele, champs, commutable) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(friendly_name) DO UPDATE SET ieee_addr = excluded.ieee_addr, modele = excluded.modele, champs = excluded.champs, commutable = excluded.commutable`,
-        d.friendly_name, ieee, modele, JSON.stringify(champs), commutable,
+        `INSERT INTO capteur (friendly_name, ieee_addr, modele, champs, commutable, voies) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(friendly_name) DO UPDATE SET ieee_addr = excluded.ieee_addr, modele = excluded.modele, champs = excluded.champs, commutable = excluded.commutable, voies = excluded.voies`,
+        d.friendly_name, ieee, modele, JSON.stringify(champs), commutable, voies,
       );
     }
   }
@@ -142,8 +151,11 @@ function handleDeviceState(friendly: string, payload: Buffer) {
     if (typeof v === "number" && Number.isFinite(v)) values[k] = v;
   }
   // État ON/OFF d'une vanne ou d'une prise
-  const etat = (data as Record<string, unknown>).state;
-  const etats = typeof etat === "string" ? { state: etat.toUpperCase() } : undefined;
+  const etatsRecus: Record<string, string> = {};
+  for (const [k, v] of Object.entries(data as Record<string, unknown>)) {
+    if (/^state(_\w+)?$/.test(k) && typeof v === "string") etatsRecus[k] = v.toUpperCase();
+  }
+  const etats = Object.keys(etatsRecus).length > 0 ? etatsRecus : undefined;
   if (Object.keys(values).length === 0 && !etats) return;
 
   const s = st();

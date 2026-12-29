@@ -3,7 +3,7 @@ import {
   PLAFOND_OUVERTURE_S, dansPlages, debutJourLocal, dureePalierS, nouveauMinParPoint, parseConfig, penteParHeure, prochaineOuverture, prochainePlage, type CanalConfig,
 } from "./irrigation";
 import { meteoActuelle, meteoFiable, pluiePassee, pluiePrevue, refreshMeteo, tempMeteo } from "./meteo";
-import { deviceState, getPublishDeps, isMqttConnected, publishCommand } from "./mqtt-service";
+import { deviceState, getPublishDeps, isMqttConnected, propEtat, publishCommand } from "./mqtt-service";
 import { publishIrrigation, publishIrrigationAlerte } from "./mqtt-publish";
 import { getIrrigationSettings, type IrrigationSettings } from "./settings";
 
@@ -24,14 +24,17 @@ export const io = {
   now: () => Date.now(),
   connecte: () => isMqttConnected(),
   envoyer: (vanne: string, payload: Record<string, unknown>) => publishCommand(vanne, payload),
-  etatVanne: (vanne: string) => deviceState(vanne),
+  etatVanne: (vanne: string, voie: string | null = null) => deviceState(vanne, voie),
   alerte: (canal: string, message: string) => {
     const d = getPublishDeps();
     if (d) publishIrrigationAlerte(d, { date: new Date().toISOString(), canal, message });
   },
 };
 
-export type CanalRow = { id: number; nom: string; capteur_id: number | null; vanne: string | null; actif: number; auto: number; config: string; k_appris: number | null };
+/** Ordre ON/OFF à la voie du canal (`state` ou `state_l1`, `state_l2`… pour un module à plusieurs voies). */
+const ordre = (canal: CanalRow, etat: "ON" | "OFF", extra: Record<string, unknown> = {}) => ({ [propEtat(canal.voie)]: etat, ...extra });
+
+export type CanalRow = { id: number; nom: string; capteur_id: number | null; voie: string | null; vanne: string | null; actif: number; auto: number; config: string; k_appris: number | null };
 
 type Run = {
   phase: "ouvert" | "pause" | "attente";
@@ -204,7 +207,7 @@ function evaluer(canal: CanalRow, cfg: CanalConfig, s: IrrigationSettings, now: 
 // ---------- Vanne ----------
 function demanderFermeture(canal: CanalRow, now: number, silencieux = false) {
   if (!canal.vanne) return;
-  io.envoyer(canal.vanne, { state: "OFF" });
+  io.envoyer(canal.vanne, ordre(canal, "OFF"));
   const f = mem().fermetures.get(canal.id);
   mem().fermetures.set(canal.id, { depuis: f?.depuis ?? now, dernier: now, essais: (f?.essais ?? 0) + 1, alerte: f?.alerte ?? false, silencieux: f?.silencieux ?? silencieux });
 }
@@ -213,7 +216,7 @@ function demanderFermeture(canal: CanalRow, now: number, silencieux = false) {
 function surveillerFermeture(canal: CanalRow, now: number) {
   const f = mem().fermetures.get(canal.id);
   if (!f || !canal.vanne) return;
-  const etat = io.etatVanne(canal.vanne);
+  const etat = io.etatVanne(canal.vanne, canal.voie);
   if (etat === "OFF") return void mem().fermetures.delete(canal.id);
   if (now - f.dernier < 20_000) return;
   if (etat === null && f.essais >= 3) {
@@ -230,7 +233,7 @@ function surveillerFermeture(canal: CanalRow, now: number) {
 function ouvrir(canal: CanalRow, cfg: CanalConfig, run: Run, dureeS: number, now: number): boolean {
   if (!canal.vanne) return false;
   const d = Math.min(Math.round(dureeS), PLAFOND_OUVERTURE_S);
-  const payload: Record<string, unknown> = { state: "ON" };
+  const payload = ordre(canal, "ON");
   if (cfg.on_time) payload.on_time = d + 10; // minuterie matérielle : filet de sécurité si l'appli disparaît
   if (!io.envoyer(canal.vanne, payload)) return false;
   mem().fermetures.delete(canal.id);
@@ -327,13 +330,13 @@ function apresPause(canal: CanalRow, cfg: CanalConfig, s: IrrigationSettings, ru
 
 function avancer(canal: CanalRow, cfg: CanalConfig, s: IrrigationSettings, run: Run, now: number) {
   if (run.phase === "ouvert") {
-    const etat = canal.vanne ? io.etatVanne(canal.vanne) : null;
+    const etat = canal.vanne ? io.etatVanne(canal.vanne, canal.voie) : null;
     if (etat === "ON") run.confirme = true;
     if (!run.confirme) {
       const dt = now - run.ouvertA;
       if (dt > 45_000 && run.essaisOuverture === 0 && canal.vanne) {
         run.essaisOuverture = 1;
-        io.envoyer(canal.vanne, { state: "ON" });
+        io.envoyer(canal.vanne, ordre(canal, "ON"));
       }
       if (dt > 120_000) {
         demanderFermeture(canal, now);
@@ -482,7 +485,7 @@ export function supprimerCanal(id: number) {
   mem().runs.delete(id);
   mem().evals.delete(id);
   if (canal.vanne) {
-    io.envoyer(canal.vanne, { state: "OFF" });
+    io.envoyer(canal.vanne, ordre(canal, "OFF"));
     mem().fermetures.delete(id);
   }
   sql("DELETE FROM irrigation_canal WHERE id = ?", id);
@@ -549,7 +552,7 @@ export function listCanauxVue(): CanalVue[] {
       palier: run?.palier ?? null,
       secondesRestantes: secondes,
       manuel: !!run?.manuel,
-      vanneEtat: c.vanne ? io.etatVanne(c.vanne) : null,
+      vanneEtat: c.vanne ? io.etatVanne(c.vanne, c.voie) : null,
       dernier: get<{ ts: number; message: string; niveau: string }>("SELECT ts, message, niveau FROM irrigation_log WHERE canal_id = ? AND type != 'bloque' ORDER BY ts DESC, id DESC LIMIT 1", c.id) ?? null,
     };
   });

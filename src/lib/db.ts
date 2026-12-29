@@ -251,6 +251,12 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_evenement_plant ON evenement(plant_id, type, date);
   `,
+  // v22 : modules à plusieurs voies (ex. Sonoff 2 voies : state_l1, state_l2). capteur.voies = voies commutables
+  // séparées par des virgules (« » = interrupteur unique `state`) ; irrigation_canal.voie = voie pilotée (NULL = `state`).
+  `
+  ALTER TABLE capteur ADD COLUMN voies TEXT NOT NULL DEFAULT '';
+  ALTER TABLE irrigation_canal ADD COLUMN voie TEXT;
+  `,
 ];
 
 const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;

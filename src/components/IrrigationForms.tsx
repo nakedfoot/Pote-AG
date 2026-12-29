@@ -49,13 +49,13 @@ function PlagesEditor({ initial }: { initial: Plage[] }) {
 }
 
 // ---------- Formulaire de canal ----------
-export type VanneOption = { id: number; nom: string; modele: string | null; utilisee: boolean };
+export type VanneOption = { valeur: string; nom: string; modele: string | null; utilisee: boolean }; // valeur = « id|voie »
 export type CarreOption = { id: number; nom: string; zone: string; nbCapteurs: number; plants: { nom: string; min: number | null; max: number | null }[] };
 
 export function CanalForm({
   canal, vannes, carres, plagesDefaut,
 }: {
-  canal: { id: number; nom: string; capteurId: number | null; carres: number[]; config: CanalConfig } | null;
+  canal: { id: number; nom: string; vanne: string | null; carres: number[]; config: CanalConfig } | null;
   vannes: VanneOption[];
   carres: CarreOption[];
   plagesDefaut: Plage[];
@@ -110,11 +110,11 @@ export function CanalForm({
             <input name="nom" defaultValue={canal?.nom ?? ""} required className="input" placeholder="Potager sud" />
           </Field>
           <Field label="Vanne Zigbee" hint="Appareils Zigbee2MQTT exposant un interrupteur (state ON/OFF).">
-            <select name="capteur_id" defaultValue={canal?.capteurId ?? ""} required className="input">
+            <select name="vanne" defaultValue={canal?.vanne ?? ""} required className="input">
               <option value="" disabled>— choisir —</option>
               {vannes.map((v) => (
-                <option key={v.id} value={v.id} disabled={v.utilisee && v.id !== canal?.capteurId}>
-                  {v.nom}{v.modele ? ` (${v.modele})` : ""}{v.utilisee && v.id !== canal?.capteurId ? " — déjà utilisée" : ""}
+                <option key={v.valeur} value={v.valeur} disabled={v.utilisee && v.valeur !== canal?.vanne}>
+                  {v.nom}{v.modele ? ` (${v.modele})` : ""}{v.utilisee && v.valeur !== canal?.vanne ? " — déjà utilisée" : ""}
                 </option>
               ))}
             </select>

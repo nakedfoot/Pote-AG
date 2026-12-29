@@ -13,9 +13,15 @@ export default async function CanalPage({ params }: PageProps<"/irrigation/canal
   const canal = id === "new" ? null : getCanal(Number(id));
   if (id !== "new" && !canal) notFound();
 
-  const utilisees = new Set(all<{ capteur_id: number }>("SELECT capteur_id FROM irrigation_canal WHERE capteur_id IS NOT NULL").map((r) => r.capteur_id));
-  const vannes: VanneOption[] = all<{ id: number; friendly_name: string; modele: string | null }>("SELECT id, friendly_name, modele FROM capteur WHERE commutable = 1 ORDER BY friendly_name")
-    .map((v) => ({ id: v.id, nom: v.friendly_name, modele: v.modele, utilisee: utilisees.has(v.id) }));
+  // Une option par voie commutable (un module 2 voies = 2 vannes possibles)
+  const utilisees = new Set(all<{ capteur_id: number; voie: string | null }>("SELECT capteur_id, voie FROM irrigation_canal WHERE capteur_id IS NOT NULL").map((r) => `${r.capteur_id}|${r.voie ?? ""}`));
+  const vannes: VanneOption[] = all<{ id: number; friendly_name: string; modele: string | null; voies: string }>("SELECT id, friendly_name, modele, voies FROM capteur WHERE commutable = 1 ORDER BY friendly_name")
+    .flatMap((v) => v.voies.split(",").map((voie) => ({
+      valeur: `${v.id}|${voie}`,
+      nom: voie ? `${v.friendly_name} · voie ${voie.replace(/^l/, "")}` : v.friendly_name,
+      modele: v.modele,
+      utilisee: utilisees.has(`${v.id}|${voie}`),
+    })));
 
   const plants = all<{ carre_id: number; nom: string; min: number | null; max: number | null }>("SELECT carre_id, nom, hum_sol_min min, hum_sol_max max FROM plant WHERE carre_id IS NOT NULL");
   const capteurs = all<{ carre_id: number; n: number }>(
@@ -36,7 +42,7 @@ export default async function CanalPage({ params }: PageProps<"/irrigation/canal
         <h1 className="text-2xl font-semibold">{canal ? `⚙ ${canal.nom}` : "➕ Nouveau canal"}</h1>
       </div>
       <CanalForm
-        canal={canal ? { id: canal.id, nom: canal.nom, capteurId: canal.capteur_id, carres: carresDuCanal(canal.id), config: parseConfig(canal.config) } : null}
+        canal={canal ? { id: canal.id, nom: canal.nom, vanne: canal.capteur_id ? `${canal.capteur_id}|${canal.voie ?? ""}` : null, carres: carresDuCanal(canal.id), config: parseConfig(canal.config) } : null}
         vannes={vannes}
         carres={carres}
         plagesDefaut={getIrrigationSettings().plages}
