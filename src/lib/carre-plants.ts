@@ -53,6 +53,7 @@ export function plantsParCarre(carres: { id: number; longueur_cm: number | null;
         return grilleUnites(n, wCm, hCm).map((g, k) => ({
           ...base,
           k,
+          zone: { x: cx, y: cy, w, h },
           x: Math.min(1, Math.max(0, cx - w / 2 + g.x * w)),
           y: Math.min(1, Math.max(0, cy - h / 2 + g.y * h)),
           espacement: maille,

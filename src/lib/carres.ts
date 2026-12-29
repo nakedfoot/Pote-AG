@@ -72,6 +72,8 @@ export type PlantDessin = {
   fleurs: string | null;
   /** Numéro de l'unité quand la fiche en représente plusieurs (0 sinon) : même id, dessins différents */
   k?: number;
+  /** Zone de plantation d'une fiche de plusieurs unités : centre (x, y) et taille (w, h), en fractions 0..1 de la terre */
+  zone?: { x: number; y: number; w: number; h: number };
 };
 
 const sansAccent = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
