@@ -4,6 +4,8 @@ import { addEvenement, addHauteur, affecterPlant, deleteHauteur, deletePlant, du
 import AutoRefresh from "@/components/AutoRefresh";
 import Calendrier from "@/components/Calendrier";
 import { LineChart, Sparkline } from "@/components/Charts";
+import MiniCarre from "@/components/MiniCarre";
+import { plantsParCarre } from "@/lib/carre-plants";
 import { CARAC_KEYS, CARACS, MOIS_COLS, PERIODES, PROVIDERS, estVide, parseMois, parseSourcesData, periodesDuMois } from "@/lib/botanique";
 import { isRange, plantMarks, plantSeries, recentSeries, rangeWindow, RANGES, type Range } from "@/lib/history";
 import { METRICS, STATUTS } from "@/lib/metrics";
@@ -41,6 +43,8 @@ export default async function PlantPage({ params, searchParams }: PageProps<"/pl
   const tab: Tab = typeof sp.tab === "string" && sp.tab in TABS && (sp.tab !== "fiche" || opb) ? (sp.tab as Tab) : "resume";
   const range: Range = isRange(sp.range) ? sp.range : "7j";
 
+  const carres = listCarres();
+  const carre = p.carre_id !== null ? carres.find((c) => c.id === p.carre_id) : undefined;
   const age = ageJours(p.date_plantation);
   const status = plantStatus(p);
   const href = (t: Tab, r?: Range) => `/plants/${p.id}?tab=${t}${r ? `&range=${r}` : ""}`;
@@ -59,16 +63,27 @@ export default async function PlantPage({ params, searchParams }: PageProps<"/pl
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/plants/${p.id}/edit`} replace className="btn-secondary">Modifier</Link>
-          <form action={dupliquerPlant}>
-            <input type="hidden" name="id" value={p.id} />
-            <button className="btn-secondary" title="Crée une copie avec les mêmes données et capteurs (journal vide)">Dupliquer</button>
-          </form>
-          <form action={deletePlant}>
-            <input type="hidden" name="id" value={p.id} />
-            <button className="btn-danger">Supprimer</button>
-          </form>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/plants/${p.id}/edit`} replace className="btn-secondary">Modifier</Link>
+            <form action={dupliquerPlant}>
+              <input type="hidden" name="id" value={p.id} />
+              <button className="btn-secondary" title="Crée une copie avec les mêmes données et capteurs (journal vide)">Dupliquer</button>
+            </form>
+            <form action={deletePlant}>
+              <input type="hidden" name="id" value={p.id} />
+              <button className="btn-danger">Supprimer</button>
+            </form>
+          </div>
+          {/* Position dans le carré, à la largeur des boutons (w-0 min-w-full : suit la largeur de la rangée sans l'agrandir) */}
+          {carre && (
+            <div className="w-0 min-w-full">
+              <MiniCarre
+                plantId={p.id} nomPlant={p.nom} nomCarre={p.carre_nom} longueurCm={carre.longueur_cm} largeurCm={carre.largeur_cm}
+                plants={plantsParCarre(carres, true).get(carre.id) ?? []} className="h-auto max-h-48 w-full"
+              />
+            </div>
+          )}
         </div>
       </div>
 

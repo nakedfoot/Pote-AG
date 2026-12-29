@@ -5,8 +5,9 @@ import { DEFAUT_CARRE_CM, EPAISSEUR_CM, type PlantDessin } from "@/lib/carres";
  * le plant concerné en évidence. Pur SVG, sans interaction : se pose dans un coin sans gêner la lecture.
  */
 export default function MiniCarre({
-  plantId, nomPlant, nomCarre, longueurCm, largeurCm, plants,
+  plantId, nomPlant, nomCarre, longueurCm, largeurCm, plants, className = "h-11 w-auto max-w-[5rem]",
 }: {
+  className?: string;
   plantId: number;
   nomPlant: string;
   nomCarre: string | null;
@@ -31,7 +32,7 @@ export default function MiniCarre({
       viewBox={`${-grand * 0.03} ${-grand * 0.03} ${L + grand * 0.06} ${W + grand * 0.06}`}
       role="img"
       aria-label={`Position de ${nomPlant}${nomCarre ? ` dans ${nomCarre}` : ""}`}
-      className="pointer-events-none h-11 w-auto max-w-[5rem] drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]"
+      className={`pointer-events-none drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)] ${className}`}
     >
       <title>{`${nomPlant}${nomCarre ? ` · ${nomCarre}` : ""}`}</title>
       <rect x={0} y={0} width={L} height={W} rx={grand * 0.04} fill="#c9975f" stroke="#8c5f33" strokeWidth={grand * 0.025} />
