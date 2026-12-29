@@ -11,10 +11,13 @@ type Item = { href: string; label: string; icon: IconName };
 const MAIN: Item[] = [
   { href: "/", label: "Synthèse", icon: "maison" },
   { href: "/plants", label: "Plants", icon: "carotte" },
-  { href: "/calendrier", label: "Calendrier", icon: "calendrier" },
   { href: "/vue-potager", label: "Vue potager", icon: "arbre" },
-  { href: "/zones", label: "Zones", icon: "zone" },
+  { href: "/calendrier", label: "Calendrier", icon: "calendrier" },
+];
+
+const AGENCEMENT: Item[] = [
   { href: "/carres", label: "Carrés", icon: "bac" },
+  { href: "/zones", label: "Zones", icon: "zone" },
   { href: "/irrigation", label: "Irrigation", icon: "arrosoir" },
 ];
 
@@ -49,6 +52,8 @@ export default function Sidebar({ topRight }: { topRight: ReactNode }) {
   // Replié par défaut ; déplié d'office quand on est sur une page de paramètres, sauf choix contraire de l'utilisateur.
   const [manual, setManual] = useState<boolean | null>(null);
   const settingsOpen = manual ?? pathname.startsWith("/settings");
+  const [manualAgencement, setManualAgencement] = useState<boolean | null>(null);
+  const agencementOpen = manualAgencement ?? AGENCEMENT.some((i) => pathname.startsWith(i.href));
   const isActive = (href: string) => (href === "/" ? pathname === "/" : href === "/plants" ? pathname.startsWith("/plants") : pathname.startsWith(href));
   return (
     <>
@@ -76,6 +81,24 @@ export default function Sidebar({ topRight }: { topRight: ReactNode }) {
           <NavLink key={i.href} item={i} active={isActive(i.href)} onNavigate={close} />
         ))}
       </nav>
+      <button
+        type="button"
+        onClick={() => setManualAgencement(!agencementOpen)}
+        aria-expanded={agencementOpen}
+        aria-controls="menu-agencement"
+        className="menu-section"
+      >
+        <Icon name="zone" className="h-5 w-5" />
+        <span>Agencement</span>
+        <span aria-hidden className={`ml-auto transition-transform ${agencementOpen ? "rotate-90" : ""}`}>›</span>
+      </button>
+      {agencementOpen && (
+        <nav id="menu-agencement" className="flex flex-col gap-1">
+          {AGENCEMENT.map((i) => (
+            <NavLink key={i.href} item={i} active={isActive(i.href)} onNavigate={close} petit />
+          ))}
+        </nav>
+      )}
       <button
         type="button"
         onClick={() => setManual(!settingsOpen)}
