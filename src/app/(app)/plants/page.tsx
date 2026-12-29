@@ -3,11 +3,13 @@ import { arroser } from "@/app/actions/garden";
 import AutoRefresh from "@/components/AutoRefresh";
 import { Gauge, Sparkline } from "@/components/Charts";
 import Icon, { COULEURS_TYPE, ICONE_METRIQUE, PlantIcon } from "@/components/Icons";
-import { typeDuPlant } from "@/lib/carres";
+import MiniCarre from "@/components/MiniCarre";
+import { plantsParCarre } from "@/lib/carre-plants";
+import { typeDuPlant, type PlantDessin } from "@/lib/carres";
 import { recentSeries } from "@/lib/history";
 import { METRICS, STATUTS } from "@/lib/metrics";
 import { rappelIcone, rappelsDuPlant } from "@/lib/rappels";
-import { ageJours, ilYa, listPlants, plantStatus, type Plant, type PlantRow, type PlantStatus } from "@/lib/queries";
+import { ageJours, ilYa, listCarres, listPlants, plantStatus, type Carre, type Plant, type PlantRow, type PlantStatus } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +20,11 @@ const NON_AFFECTES = "Non affectés"; // groupe affiché en bas de page
 
 type Item = { p: PlantRow; s: PlantStatus; surveiller: boolean };
 
-function Vignette({ p, s }: { p: PlantRow; s: PlantStatus }) {
+type Plan = { carres: Map<number, Carre>; dessins: Map<number, PlantDessin[]> };
+
+function Vignette({ p, s, plan }: { p: PlantRow; s: PlantStatus; plan: Plan }) {
+  const carre = p.carre_id !== null ? plan.carres.get(p.carre_id) : undefined;
+  const dessin = p.carre_id !== null ? plan.dessins.get(p.carre_id) : undefined;
   const age = ageJours(p.date_plantation);
   const sol = s.mesures.find((m) => m.metrique === "hum_sol");
   const temp = s.mesures.find((m) => m.metrique === "temp_air");
@@ -35,6 +41,12 @@ function Vignette({ p, s }: { p: PlantRow; s: PlantStatus }) {
       <div className="sachet-tete" style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }}>
         <b className="truncate pr-6">{[p.zone_nom, p.carre_nom].filter(Boolean).join(" · ") || "Sans carré"}</b>
         <span className={`mt-0.5 h-3 w-3 shrink-0 rounded-full border-2 border-white/80 ${DOT[s.pire]}`} title={s.mesures.length ? "État selon l'humidité du sol et la lumière reçue aujourd'hui" : "Pas de capteur associé"} />
+        {/* Mini-plan du carré, dans le coin bas-gauche du bandeau : loin du texte et du médaillon */}
+        {carre && dessin && (
+          <div className="absolute bottom-3.5 left-3.5">
+            <MiniCarre plantId={p.id} nomPlant={p.nom} nomCarre={p.carre_nom} longueurCm={carre.longueur_cm} largeurCm={carre.largeur_cm} plants={dessin} />
+          </div>
+        )}
       </div>
       {/* Médaillon : photo du plant, sinon son dessin */}
       <div className="sachet-rond pointer-events-none">
@@ -104,6 +116,8 @@ export default async function HomePage({ searchParams }: PageProps<"/plants">) {
   const sp = await searchParams;
   const filtre: Filtre = typeof sp.f === "string" && sp.f in FILTRES ? (sp.f as Filtre) : "tout";
   const plants = listPlants();
+  const listeCarres = listCarres();
+  const plan: Plan = { carres: new Map(listeCarres.map((c) => [c.id, c])), dessins: plantsParCarre(listeCarres, true) };
 
   if (plants.length === 0) {
     return (
@@ -198,7 +212,7 @@ export default async function HomePage({ searchParams }: PageProps<"/plants">) {
                   {alertes > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{alertes} à surveiller</span>}
                 </h3>
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-6 pt-2">
-                  {its.map(({ p, s }) => <Vignette key={p.id} p={p} s={s} />)}
+                  {its.map(({ p, s }) => <Vignette key={p.id} p={p} s={s} plan={plan} />)}
                 </div>
               </div>
             );
