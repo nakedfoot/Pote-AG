@@ -9,7 +9,7 @@ import { typeDuPlant, type PlantDessin } from "@/lib/carres";
 import { recentSeries } from "@/lib/history";
 import { METRICS, STATUTS } from "@/lib/metrics";
 import { rappelIcone, rappelsDuPlant } from "@/lib/rappels";
-import { ageJours, ilYa, listCarres, listPlants, plantStatus, type Carre, type Plant, type PlantRow, type PlantStatus } from "@/lib/queries";
+import { ageJours, ilYa, listCarres, listPlants, listZones, plantStatus, type Carre, type Plant, type PlantRow, type PlantStatus } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -147,6 +147,8 @@ export default async function HomePage({ searchParams }: PageProps<"/plants">) {
     .sort((a, b) => b.urgence - a.urgence || a.nom.localeCompare(b.nom));
   const shown = items.filter((i) => (filtre === "surveiller" ? i.surveiller : filtre === "arroser" ? i.s.aArroser : true));
 
+  const couleursZones = new Map(listZones().map((z) => [z.nom, z.couleur]));
+
   // Regroupement Zone > Carré
   const groups = new Map<string, Map<string, Item[]>>();
   for (const it of shown) {
@@ -200,25 +202,49 @@ export default async function HomePage({ searchParams }: PageProps<"/plants">) {
         </p>
       )}
 
-      {[...groups].sort(([a], [b]) => Number(a === NON_AFFECTES) - Number(b === NON_AFFECTES)).map(([zone, carres]) => (
-        <section key={zone} className="space-y-4">
-          <h2 className="border-b border-border pb-1 text-lg font-semibold">📍 {zone}</h2>
-          {[...carres].map(([carre, its]) => {
-            const alertes = its.filter((i) => i.surveiller).length;
-            return (
-              <div key={carre} className="space-y-2">
-                <h3 className="text-sm font-medium text-muted">
-                  🟩 {carre} · {its.length} plant(s)
-                  {alertes > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{alertes} à surveiller</span>}
-                </h3>
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-6 pt-2">
-                  {its.map(({ p, s }) => <Vignette key={p.id} p={p} s={s} plan={plan} />)}
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      ))}
+      {[...groups].sort(([a], [b]) => Number(a === NON_AFFECTES) - Number(b === NON_AFFECTES)).map(([zone, carres]) => {
+        const tous = [...carres.values()].flat();
+        const nbSurveiller = tous.filter((i) => i.surveiller).length;
+        const nbArroser = tous.filter((i) => i.s.aArroser).length;
+        const nbOk = tous.length - tous.filter((i) => i.surveiller || i.s.aArroser).length;
+        const couleur = couleursZones.get(zone) ?? "#6b7280";
+        return (
+          <details key={zone} open className="group space-y-4">
+            {/* Bandeau de zone : couleur de la zone, résumé chiffré, clic pour replier */}
+            <summary
+              className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-border px-4 py-3 [&::-webkit-details-marker]:hidden"
+              style={{ borderLeft: `6px solid ${couleur}`, background: `color-mix(in srgb, ${couleur} 14%, transparent)` }}
+            >
+              <span className="text-xl font-bold">📍 {zone}</span>
+              <span className="flex items-center gap-3 text-sm text-muted">
+                {tous.length} plant(s) · {carres.size} carré(s)
+                <span className="transition-transform group-open:rotate-180">▾</span>
+              </span>
+              <span className="flex basis-full flex-wrap gap-2 text-xs">
+                {nbSurveiller > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">⚠️ {nbSurveiller} à surveiller</span>}
+                {nbArroser > 0 && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-800">💧 {nbArroser} à arroser</span>}
+                {nbOk > 0 && <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">✅ {nbOk} OK</span>}
+              </span>
+            </summary>
+            <div className="space-y-5 pl-2">
+              {[...carres].map(([carre, its]) => {
+                const alertes = its.filter((i) => i.surveiller).length;
+                return (
+                  <div key={carre} className="space-y-2 border-l-2 pl-3" style={{ borderColor: couleur }}>
+                    <h3 className="text-sm font-medium text-muted">
+                      🟩 {carre} · {its.length} plant(s)
+                      {alertes > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{alertes} à surveiller</span>}
+                    </h3>
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-6 pt-2">
+                      {its.map(({ p, s }) => <Vignette key={p.id} p={p} s={s} plan={plan} />)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </details>
+        );
+      })}
     </div>
   );
 }
