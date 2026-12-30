@@ -9,7 +9,7 @@ import { DEFAUT_CARRE_CM, formatDimensions } from "@/lib/carres";
 
 export type Rect = { x: number; y: number; w: number; h: number }; // fractions (0..1) de l'image
 export type Etat2 = "ok" | "bas" | "haut" | "inconnu" | "vide";
-export type PlantInfo = { id: number; nom: string; variete: string | null; etat: Etat2; aArroser: boolean; batterieBasse: boolean };
+export type PlantInfo = { id: number; nom: string; variete: string | null; etat: Etat2; aArroser: boolean };
 export type ZoneItem = { id: number; nom: string; couleur: string; rect: Rect | null; etat: Etat2 };
 export type CarreItem = {
   id: number; zone_id: number; nom: string; rect: Rect | null; etat: Etat2; plants: PlantInfo[];
@@ -549,7 +549,6 @@ export default function PlanView({ version, zones, carres, echelleCm }: { versio
                         <span>🌱 {p.nom}{p.variete && <span className="text-muted"> · {p.variete}</span>}</span>
                         <span className="flex shrink-0 items-center gap-1">
                           {p.aArroser && <span title="À arroser">💧</span>}
-                          {p.batterieBasse && <span title="Batterie faible">🪫</span>}
                           <Dot etat={p.etat} />
                         </span>
                       </Link>

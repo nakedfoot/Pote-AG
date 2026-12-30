@@ -76,7 +76,7 @@ function Plan({ zones, carres, plants, erreur }: { zones: ReturnType<typeof list
     list.push({
       id: p.id, nom: p.nom, variete: p.variete,
       etat: s.mesures.length ? s.pire : "inconnu",
-      aArroser: s.aArroser, batterieBasse: s.batterieBasse,
+      aArroser: s.aArroser,
     });
     parCarre.set(p.carre_id, list);
   }

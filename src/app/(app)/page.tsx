@@ -90,13 +90,13 @@ export default function SynthesePage() {
     href: `/plants/${p.id}`, titre: nomPlant(p), sous: lieu(p), detail: j === null ? "jamais arrosé" : `${j} jours sans eau`,
   }));
   const lignesSurveiller: LigneKpi[] = items
-    .filter(({ s }) => s.pire === "bas" || s.pire === "haut" || s.batterieBasse)
+    .filter(({ s }) => s.solHorsPlage)
     .map(({ p, s }) => ({
       href: `/plants/${p.id}`, titre: nomPlant(p), sous: lieu(p),
-      detail: [
-        ...s.mesures.filter((m) => m.etat === "bas" || m.etat === "haut").map((m) => `${METRICS[m.metrique].icone} ${m.valeur ?? "—"} ${METRICS[m.metrique].unite} (${m.etat === "bas" ? "trop bas" : "trop haut"})`),
-        ...(s.batterieBasse ? ["🪫 batterie faible"] : []),
-      ].join(" · "),
+      detail: s.mesures
+        .filter((m) => m.metrique === "hum_sol" && (m.etat === "bas" || m.etat === "haut"))
+        .map((m) => `${METRICS[m.metrique].icone} ${m.valeur ?? "—"} ${METRICS[m.metrique].unite} (${m.etat === "bas" ? "trop bas" : "trop haut"})`)
+        .join(" · "),
     }));
   const mutsParCapteur = new Map<string, { ts: number | null; plants: Set<string> }>();
   for (const { p, s } of items) {

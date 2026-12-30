@@ -202,8 +202,10 @@ export type PlantStatus = {
   mesures: PlantMesure[];
   /** Lumière reçue aujourd'hui (intégrale de la luminosité depuis minuit) */
   dli: DliJour;
-  /** État global (pastille « à surveiller ») : uniquement l'humidité du sol et la lumière reçue dans la journée */
+  /** État global (pastille « à surveiller ») : uniquement l'humidité du sol */
   pire: Etat;
+  /** Humidité du sol hors plage (trop basse ou trop haute) : seul critère de « à surveiller » avec le capteur muet */
+  solHorsPlage: boolean;
   perime: boolean;
   batterie: number | null;
   batterieBasse: boolean;
@@ -214,7 +216,7 @@ export type PlantStatus = {
 export function plantStatus(p: Plant): PlantStatus {
   const mesures = plantMesures(p);
   const dli = dliAujourdhui(p);
-  const etats = [...mesures.filter((m) => m.metrique === "hum_sol").map((m) => m.etat), dli.etat];
+  const etats = mesures.filter((m) => m.metrique === "hum_sol").map((m) => m.etat);
   const pire: Etat = etats.includes("haut") ? "haut" : etats.includes("bas") ? "bas" : etats.includes("ok") ? "ok" : "inconnu";
   const perime = mesures.some((m) => m.ts === null || Date.now() - m.ts > STALE_MS);
   // Batterie : dernière valeur reçue (mémoire) des capteurs associés.
@@ -226,6 +228,7 @@ export function plantStatus(p: Plant): PlantStatus {
   const sol = mesures.find((m) => m.metrique === "hum_sol");
   return {
     mesures, dli, pire, perime, batterie,
+    solHorsPlage: sol?.etat === "bas" || sol?.etat === "haut",
     batterieBasse: batterie !== null && batterie <= BATTERIE_BASSE,
     aArroser: sol?.etat === "bas",
     dernierArrosage: get<{ d: string | null }>("SELECT MAX(date) d FROM evenement WHERE plant_id = ? AND type = 'arrosage'", p.id)?.d ?? null,

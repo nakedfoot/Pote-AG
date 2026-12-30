@@ -40,7 +40,7 @@ function Vignette({ p, s, plan }: { p: PlantRow; s: PlantStatus; plan: Plan }) {
       {s.aArroser && <span className="ruban">À ARROSER</span>}
       <div className="sachet-tete" style={{ background: `linear-gradient(135deg, ${c1}, ${c2})` }}>
         <b className="truncate pr-6">{[p.zone_nom, p.carre_nom].filter(Boolean).join(" · ") || "Sans carré"}</b>
-        <span className={`mt-0.5 h-3 w-3 shrink-0 rounded-full border-2 border-white/80 ${DOT[s.pire]}`} title={s.mesures.length ? "État selon l'humidité du sol et la lumière reçue aujourd'hui" : "Pas de capteur associé"} />
+        <span className={`mt-0.5 h-3 w-3 shrink-0 rounded-full border-2 border-white/80 ${DOT[s.pire]}`} title={s.mesures.length ? "État selon l'humidité du sol" : "Pas de capteur associé"} />
         {/* Mini-plan du carré, dans le coin bas-gauche du bandeau : loin du texte et du médaillon */}
         {carre && dessin && (
           <div className="absolute bottom-3.5 left-3.5">
@@ -135,7 +135,7 @@ export default async function HomePage({ searchParams }: PageProps<"/plants">) {
 
   const items: Item[] = plants.map((p) => {
     const s = plantStatus(p);
-    return { p, s, surveiller: s.pire === "bas" || s.pire === "haut" || s.batterieBasse || (s.perime && s.mesures.length > 0) };
+    return { p, s, surveiller: s.solHorsPlage || (s.perime && s.mesures.length > 0) };
   });
   const counts: Record<Filtre, number> = {
     tout: items.length,
