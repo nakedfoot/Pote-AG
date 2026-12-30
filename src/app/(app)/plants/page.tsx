@@ -20,6 +20,18 @@ const NON_AFFECTES = "Non affectés"; // groupe affiché en bas de page
 
 type Item = { p: PlantRow; s: PlantStatus; surveiller: boolean };
 
+/** Barre segmentée de santé : OK (vert), à surveiller (orange), à arroser (bleu). */
+function BarreSante({ ok, surveiller, arroser, className = "" }: { ok: number; surveiller: number; arroser: number; className?: string }) {
+  const total = ok + surveiller + arroser || 1;
+  return (
+    <div className={`flex overflow-hidden rounded-full ${className}`} role="img" aria-label={`${ok} OK, ${surveiller} à surveiller, ${arroser} à arroser`}>
+      <div className="bg-green-400" style={{ width: `${(ok / total) * 100}%` }} />
+      <div className="bg-amber-400" style={{ width: `${(surveiller / total) * 100}%` }} />
+      <div className="bg-sky-300" style={{ width: `${(arroser / total) * 100}%` }} />
+    </div>
+  );
+}
+
 type Plan = { carres: Map<number, Carre>; dessins: Map<number, PlantDessin[]> };
 
 function Vignette({ p, s, plan }: { p: PlantRow; s: PlantStatus; plan: Plan }) {
@@ -205,40 +217,57 @@ export default async function HomePage({ searchParams }: PageProps<"/plants">) {
       {[...groups].sort(([a], [b]) => Number(a === NON_AFFECTES) - Number(b === NON_AFFECTES)).map(([zone, carres]) => {
         const tous = [...carres.values()].flat();
         const nbSurveiller = tous.filter((i) => i.surveiller).length;
-        const nbArroser = tous.filter((i) => i.s.aArroser).length;
-        const nbOk = tous.length - tous.filter((i) => i.surveiller || i.s.aArroser).length;
+        const nbArroser = tous.filter((i) => !i.surveiller && i.s.aArroser).length;
+        const nbOk = tous.length - nbSurveiller - nbArroser;
         const couleur = couleursZones.get(zone) ?? "#6b7280";
         return (
           <details key={zone} open className="group space-y-4">
-            {/* Bandeau de zone : couleur de la zone, résumé chiffré, clic pour replier */}
+            {/* Bandeau de zone : dégradé à la couleur de la zone, chiffres clés et barre de santé, clic pour replier */}
             <summary
-              className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-border px-4 py-3 [&::-webkit-details-marker]:hidden"
-              style={{ borderLeft: `6px solid ${couleur}`, background: `color-mix(in srgb, ${couleur} 14%, transparent)` }}
+              className="cursor-pointer list-none overflow-hidden rounded-2xl p-4 text-white shadow-md [&::-webkit-details-marker]:hidden"
+              style={{ background: `linear-gradient(135deg, ${couleur}, color-mix(in srgb, ${couleur} 55%, #000))` }}
             >
-              <span className="text-xl font-bold">📍 {zone}</span>
-              <span className="flex items-center gap-3 text-sm text-muted">
-                {tous.length} plant(s) · {carres.size} carré(s)
-                <span className="transition-transform group-open:rotate-180">▾</span>
-              </span>
-              <span className="flex basis-full flex-wrap gap-2 text-xs">
-                {nbSurveiller > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">⚠️ {nbSurveiller} à surveiller</span>}
-                {nbArroser > 0 && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-800">💧 {nbArroser} à arroser</span>}
-                {nbOk > 0 && <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">✅ {nbOk} OK</span>}
-              </span>
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white/90 text-3xl shadow-inner">📍</span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-2xl font-bold drop-shadow-sm">{zone}</div>
+                  <div className="text-sm text-white/85">{carres.size} carré(s) · {tous.length} plant(s)</div>
+                </div>
+                <div className="flex gap-2 text-center">
+                  <div className="min-w-14 rounded-xl bg-white/20 px-3 py-1.5"><div className="text-xl font-bold leading-tight">{nbOk}</div><div className="text-[11px]">✅ OK</div></div>
+                  <div className="min-w-14 rounded-xl bg-white/20 px-3 py-1.5"><div className="text-xl font-bold leading-tight">{nbSurveiller}</div><div className="text-[11px]">⚠️ surveiller</div></div>
+                  <div className="min-w-14 rounded-xl bg-white/20 px-3 py-1.5"><div className="text-xl font-bold leading-tight">{nbArroser}</div><div className="text-[11px]">💧 arroser</div></div>
+                </div>
+                <span className="text-xl transition-transform group-open:rotate-180" aria-hidden>▾</span>
+              </div>
+              <BarreSante ok={nbOk} surveiller={nbSurveiller} arroser={nbArroser} className="mt-3 h-2.5 bg-white/25" />
             </summary>
-            <div className="space-y-5 pl-2">
+            <div className="space-y-5">
               {[...carres].map(([carre, its]) => {
-                const alertes = its.filter((i) => i.surveiller).length;
+                const nbS = its.filter((i) => i.surveiller).length;
+                const nbA = its.filter((i) => !i.surveiller && i.s.aArroser).length;
+                const info = its[0].p.carre_id !== null ? plan.carres.get(its[0].p.carre_id) : undefined;
                 return (
-                  <div key={carre} className="space-y-2 border-l-2 pl-3" style={{ borderColor: couleur }}>
-                    <h3 className="text-sm font-medium text-muted">
-                      🟩 {carre} · {its.length} plant(s)
-                      {alertes > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{alertes} à surveiller</span>}
-                    </h3>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-6 pt-2">
+                  <section key={carre} className="overflow-hidden rounded-xl border-2 bg-card shadow-sm" style={{ borderColor: `color-mix(in srgb, ${couleur} 55%, transparent)` }}>
+                    {/* En-tête du carré */}
+                    <div className="flex flex-wrap items-center gap-3 px-4 py-3" style={{ background: `color-mix(in srgb, ${couleur} 16%, transparent)` }}>
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-xl text-white shadow" style={{ background: couleur }}>🟩</span>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-lg font-semibold">{carre}</h3>
+                        <div className="text-xs text-muted">
+                          {its.length} plant(s){info?.dimensions ? ` · ${info.dimensions}` : ""}{info?.exposition ? ` · ${info.exposition}` : ""}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 text-xs">
+                        {nbS > 0 && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">⚠️ {nbS}</span>}
+                        {nbA > 0 && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-800">💧 {nbA}</span>}
+                        {nbS === 0 && nbA === 0 && <span className="rounded-full bg-green-100 px-2 py-0.5 text-green-800">✅ tout va bien</span>}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-6 p-4 pt-6">
                       {its.map(({ p, s }) => <Vignette key={p.id} p={p} s={s} plan={plan} />)}
                     </div>
-                  </div>
+                  </section>
                 );
               })}
             </div>
