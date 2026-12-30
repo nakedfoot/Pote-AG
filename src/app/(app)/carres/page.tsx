@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { deleteCarre, saveCarre } from "@/app/actions/garden";
 import Icon from "@/components/Icons";
-import CarreGraphic from "@/components/CarreGraphic";
+import CarreVue from "@/components/CarreVue";
 import Zoomable from "@/components/Zoomable";
 import { PIED_HAUTEUR_CM, PIED_SECTION_CM, formatDimensions, parseAncienneDimension, surfaceM2 } from "@/lib/carres";
 import { plantsParCarre } from "@/lib/carre-plants";
@@ -54,7 +54,7 @@ export default async function CarresPage() {
                 </div>
                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/20 px-2 py-0.5 text-xs"><Icon name="zone" className="h-4 w-4" /> {c.nb_plants}</span>
               </div>
-              <CarreGraphic longueur={longueur} largeur={largeur} hauteur={c.hauteur_cm} pieds={c.pieds === 1} plants={plants.get(c.id)} />
+              <CarreVue longueur={longueur} largeur={largeur} hauteur={c.hauteur_cm} pieds={c.pieds === 1} plants={plants.get(c.id)} />
               <p className="text-xs text-muted">
                 {formatDimensions(longueur, largeur, c.hauteur_cm) ?? "Dimensions non renseignées"}
                 {surface !== null && ` · ${Number(surface.toFixed(2))} m²`}

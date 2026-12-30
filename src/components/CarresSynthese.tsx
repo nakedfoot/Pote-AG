@@ -1,5 +1,5 @@
 import Link from "next/link";
-import CarreGraphic from "@/components/CarreGraphic";
+import CarreVue from "@/components/CarreVue";
 import { plantsParCarre } from "@/lib/carre-plants";
 import { METRICS, type Etat } from "@/lib/metrics";
 import { dliAujourdhui, listCarres, listPlants, plantMesures } from "@/lib/queries";
@@ -44,7 +44,7 @@ export default function CarresSynthese() {
               return (
                 <article key={c.id} className="card flex flex-col gap-2">
                   <h4 className="truncate font-semibold leading-tight">{c.nom}</h4>
-                  <CarreGraphic longueur={c.longueur_cm} largeur={c.largeur_cm} hauteur={c.hauteur_cm} pieds={c.pieds === 1} plants={dessins.get(c.id)} />
+                  <CarreVue longueur={c.longueur_cm} largeur={c.largeur_cm} hauteur={c.hauteur_cm} pieds={c.pieds === 1} plants={dessins.get(c.id)} />
                   <dl className="grid grid-cols-2 gap-2 text-center text-sm">
                     <div className="rounded-lg bg-black/[0.03] p-2 dark:bg-white/5" title="Capteur d'humidité du sol le plus sec du carré">
                       <dt className="text-xs text-muted">{METRICS.hum_sol.icone} Sol</dt>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { deleteZone, saveZone } from "@/app/actions/garden";
-import CarreGraphic from "@/components/CarreGraphic";
+import CarreVue from "@/components/CarreVue";
 import Zoomable from "@/components/Zoomable";
 import ZoneVueIso from "@/components/ZoneVueIso";
 import { formatDimensions } from "@/lib/carres";
@@ -85,7 +85,7 @@ export default async function ZonesPage() {
                 <div className="grid grid-cols-[repeat(auto-fill,minmax(min(calc(11rem*var(--zoom,1.5)/1.5),100%),1fr))] gap-3">
                   {mine.map((c) => (
                     <Link key={c.id} href="/carres" className="flex flex-col gap-1 rounded-lg border border-border p-2 transition hover:shadow-md">
-                      <CarreGraphic longueur={c.longueur_cm} largeur={c.largeur_cm} hauteur={c.hauteur_cm} pieds={c.pieds === 1} plants={plants.get(c.id)} />
+                      <CarreVue longueur={c.longueur_cm} largeur={c.largeur_cm} hauteur={c.hauteur_cm} pieds={c.pieds === 1} plants={plants.get(c.id)} />
                       <div className="flex items-center justify-between gap-2 text-sm">
                         <span className="truncate font-medium">{c.nom}</span>
                         <span className="shrink-0 text-xs text-muted">🌱 {c.nb_plants}</span>
