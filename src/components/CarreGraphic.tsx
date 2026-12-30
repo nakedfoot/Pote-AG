@@ -122,13 +122,13 @@ export default function CarreGraphic({
       <defs>
         {/* Veinures du bois : bruit étiré horizontalement */}
         <filter id={`grain${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.55" numOctaves="3" seed="7" result="n" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.55" numOctaves="2" seed="7" result="n" />
           <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.09  0 0 0 0 0.03  1.5 0 0 0 -0.4" result="c" />
           <feComposite in="c" in2="SourceAlpha" operator="in" />
         </filter>
         {/* Terre : grain fin brun, opaque */}
         <filter id={`terre${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="11" result="n" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="11" result="n" />
           <feColorMatrix in="n" type="matrix" values="0.5 0 0 0 0.04  0.34 0 0 0 0.025  0.21 0 0 0 0.012  0 0 0 0 1" result="c" />
           <feComposite in="c" in2="SourceAlpha" operator="in" />
         </filter>

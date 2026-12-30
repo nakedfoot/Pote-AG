@@ -206,25 +206,28 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
   items.sort((a, b) => b.y - a.y || a.x - b.x);
 
   return (
-    <svg viewBox={`0 0 ${vw.toFixed(0)} ${vh}`} className={className} role="img" aria-label={`Plan isométrique de la zone ${scene.nom}`}>
+    // Scène statique mais lourde (filtres de bruit, flous) : calque GPU dédié (rastérisé une seule fois, le scroll ne fait que le déplacer)
+    // et `content-visibility` pour ne rien peindre tant que la scène est hors écran.
+    <div className={className} style={{ contentVisibility: "auto", containIntrinsicSize: `auto ${vw.toFixed(0)}px ${vh}px` }}>
+    <svg viewBox={`0 0 ${vw.toFixed(0)} ${vh}`} className="block w-full" style={{ transform: "translateZ(0)", willChange: "transform" }} role="img" aria-label={`Plan isométrique de la zone ${scene.nom}`}>
       <defs>
         <filter id={`grain${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.55" numOctaves="3" seed="7" result="n" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.55" numOctaves="2" seed="7" result="n" />
           <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.09  0 0 0 0 0.03  1.5 0 0 0 -0.4" result="c" />
           <feComposite in="c" in2="SourceAlpha" operator="in" />
         </filter>
         <filter id={`grainV${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.55 0.012" numOctaves="3" seed="3" result="n" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.55 0.012" numOctaves="2" seed="3" result="n" />
           <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.09  0 0 0 0 0.03  1.5 0 0 0 -0.4" result="c" />
           <feComposite in="c" in2="SourceAlpha" operator="in" />
         </filter>
         <filter id={`herbe${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.35 0.5" numOctaves="3" seed="4" result="n" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.35 0.5" numOctaves="2" seed="4" result="n" />
           <feColorMatrix in="n" type="matrix" values="0.3 0 0 0 0.06  0.55 0 0 0 0.2  0.2 0 0 0 0.04  0 0 0 0 1" result="c" />
           <feComposite in="c" in2="SourceAlpha" operator="in" />
         </filter>
         <filter id={`dalle${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="3" seed="9" result="n" />
+          <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="2" seed="9" result="n" />
           <feColorMatrix in="n" type="matrix" values="0.25 0 0 0 0.55  0.25 0 0 0 0.52  0.22 0 0 0 0.47  0 0 0 0 1" result="c" />
           <feComposite in="c" in2="SourceAlpha" operator="in" />
         </filter>
@@ -283,5 +286,6 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
         </g>
       ))}
     </svg>
+    </div>
   );
 }
