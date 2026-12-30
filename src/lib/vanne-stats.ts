@@ -1,20 +1,36 @@
 import { getLive } from "./live";
 import { getIrrigationSettings } from "./settings";
 
-export type LigneStat = { label: string; valeur: string; alerte?: boolean };
-export type GroupeStats = { titre: string; lignes: LigneStat[] };
-export type VanneStats = { ts: number | null; groupes: GroupeStats[] };
+export type VanneStats = {
+  ts: number | null;
+  /** Anomalie signalée par la vanne (null si inconnue) */
+  anomalie: { label: string; alerte: boolean } | null;
+  verrou: boolean | null;
+  unite: string;
+  /** Arrosage en cours (temps réel) */
+  enCours: { dureeS: number | null; volume: number | null } | null;
+  derniereHeure: { dureeS: number | null; volume: number | null } | null;
+  cycle: {
+    statut: string; enCours: boolean; declenchement: string | null; mode: string | null;
+    debut: string | null; fin: string | null; dureeS: number | null; volume: number | null;
+  } | null;
+  reglages: {
+    mode: string | null; dureeS: number | null; volume: number | null;
+    alarmeFuite: { actif: boolean; minutes: number | null } | null;
+    alarmeManque: { actif: boolean; minutes: number | null } | null;
+    fermetureAuto: boolean | null;
+    reportPluie: string | null;
+  };
+  appareil: { batterie: number | null; signal: number | null; vu: string | null; firmware: string | null; majDispo: boolean };
+};
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const txt = (v: unknown) => (typeof v === "string" && v !== "" ? v : null);
 
-const mmss = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, "0")} s` : `${Math.round(s)} s`);
-const arrondi = (v: number) => String(Math.round(v * 10) / 10);
-
 const ANOMALIES: Record<string, string> = {
-  normal: "Normal",
+  normal: "Fonctionnement normal",
   water_shortage: "Manque d'eau",
   water_leakage: "Fuite d'eau",
   water_leak: "Fuite d'eau",
@@ -38,79 +54,58 @@ export function statsVanne(friendly: string, voie: string | null): VanneStats | 
     const t = typeof iso === "string" ? Date.parse(iso) : NaN;
     return Number.isNaN(t) ? null : new Date(t).toLocaleString("fr-FR", { timeZone: tz, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   };
-  const unite = raw.irrigation_amount_unit === "gallon" ? "gal" : "L";
-  const groupes: GroupeStats[] = [];
-  const add = (titre: string, lignes: (LigneStat | null)[]) => {
-    const l = lignes.filter((x): x is LigneStat => x !== null);
-    if (l.length) groupes.push({ titre, lignes: l });
-  };
-  const l = (label: string, valeur: string | null, alerte = false): LigneStat | null => (valeur === null ? null : { label, valeur, alerte });
 
   const anomalie = txt(raw.valve_abnormal_state);
-  add("État de la vanne", [
-    anomalie ? l("Anomalie", ANOMALIES[anomalie] ?? anomalie, anomalie !== "normal") : null,
-    l("Verrou enfant", raw.child_lock === "LOCK" ? "Activé" : raw.child_lock === "UNLOCK" ? "Désactivé" : null),
-    l("Report pluie jusqu'au", heure(raw.rain_delay_end_datetime)),
-  ]);
+  const mode = txt(raw.irrigation_mode);
+  const alarmes = isObj(raw.valve_alarm_settings) ? raw.valve_alarm_settings : null;
+  const maj = isObj(raw.update) ? raw.update : null;
 
-  const duree = num(raw[`real_time_irrigation_duration${sfx}`]);
-  const vol = num(raw.real_time_irrigation_volume);
-  const reel = num(raw[`actual_irrigation_amount${sfx}`]);
-  add("Arrosage en cours", [
-    l("Durée", duree !== null ? mmss(duree) : null),
-    l("Volume", vol !== null ? `${arrondi(vol)} ${unite}` : null),
-    l("Volume du dernier arrosage", reel !== null ? `${arrondi(reel)} ${unite}` : null),
-  ]);
+  const hasEnCours = num(raw[`real_time_irrigation_duration${sfx}`]) !== null || num(raw.real_time_irrigation_volume) !== null;
+  const hasHeure = num(raw[`hour_irrigation_duration${sfx}`]) !== null || num(raw.hour_irrigation_volume) !== null;
 
-  const hDuree = num(raw[`hour_irrigation_duration${sfx}`]);
-  const hVol = num(raw.hour_irrigation_volume);
-  add("Dernière heure", [
-    l("Durée d'arrosage", hDuree !== null ? mmss(hDuree) : null),
-    l("Volume", hVol !== null ? `${arrondi(hVol)} ${unite}` : null),
-  ]);
-
-  const cycle = raw[`irrigation_schedule_status${sfx}`];
-  if (isObj(cycle)) {
-    const debut = typeof cycle.start_time === "string" ? Date.parse(cycle.start_time) : NaN;
-    const fin = typeof cycle.actual_end_time === "string" ? Date.parse(cycle.actual_end_time) : NaN;
-    const st = txt(cycle.schedule_status);
-    const ty = txt(cycle.schedule_type);
-    const mo = txt(cycle.irrigation_mode);
-    const q = num(cycle.actual_irrigation_amount);
-    add("Dernier cycle", [
-      l("Statut", st ? STATUTS[st] ?? st : null),
-      l("Déclenchement", ty ? TYPES[ty] ?? ty : null),
-      l("Mode", mo ? MODES[mo] ?? mo : null),
-      l("Début", heure(cycle.start_time)),
-      l("Fin", heure(cycle.actual_end_time)),
-      l("Durée réelle", !Number.isNaN(debut) && !Number.isNaN(fin) && fin >= debut ? mmss((fin - debut) / 1000) : null),
-      l("Volume", q !== null ? `${arrondi(q)} ${unite}` : null),
-    ]);
+  let cycle: VanneStats["cycle"] = null;
+  const c = raw[`irrigation_schedule_status${sfx}`];
+  if (isObj(c)) {
+    const debut = typeof c.start_time === "string" ? Date.parse(c.start_time) : NaN;
+    const fin = typeof c.actual_end_time === "string" ? Date.parse(c.actual_end_time) : NaN;
+    const st = txt(c.schedule_status);
+    const ty = txt(c.schedule_type);
+    const mo = txt(c.irrigation_mode);
+    cycle = {
+      statut: st ? STATUTS[st] ?? st : "—",
+      enCours: st === "start" || st === "running",
+      declenchement: ty ? TYPES[ty] ?? ty : null,
+      mode: mo ? MODES[mo] ?? mo : null,
+      debut: heure(c.start_time),
+      fin: heure(c.actual_end_time),
+      dureeS: !Number.isNaN(debut) && !Number.isNaN(fin) && fin >= debut ? (fin - debut) / 1000 : null,
+      volume: num(c.actual_irrigation_amount),
+    };
   }
 
-  const alarmes = raw.valve_alarm_settings;
-  const mode = txt(raw.irrigation_mode);
-  const dureeDef = num(raw.irrigation_duration);
-  const volDef = num(raw.irrigation_amount);
-  add("Réglages de la vanne", [
-    l("Mode par défaut", mode ? MODES[mode] ?? mode : null),
-    l("Durée par défaut", dureeDef !== null ? mmss(dureeDef) : null),
-    l("Volume par défaut", volDef !== null && volDef > 0 ? `${arrondi(volDef)} ${unite}` : null),
-    isObj(alarmes) ? l("Alarme fuite", alarmes.enable_alarm_water_leak ? `Activée (${num(alarmes.alarm_water_leak_duration) ?? "?"} min)` : "Désactivée") : null,
-    isObj(alarmes) ? l("Alarme manque d'eau", alarmes.enable_alarm_water_shortage ? `Activée (${num(alarmes.alarm_water_shortage_duration) ?? "?"} min)` : "Désactivée") : null,
-    isObj(alarmes) ? l("Fermeture auto si manque d'eau", alarmes.enable_water_shortage_auto_close ? "Oui" : "Non") : null,
-  ]);
-
-  const batterie = num(raw.battery);
-  const signal = num(raw.linkquality);
-  const maj = raw.update;
-  const majDispo = isObj(maj) && maj.state === "available";
-  add("Appareil", [
-    l("Batterie", batterie !== null ? `${batterie} %` : null, batterie !== null && batterie <= 20),
-    l("Signal", signal !== null ? `${signal} / 255` : null),
-    l("Vu pour la dernière fois", heure(raw.last_seen)),
-    isObj(maj) && num(maj.installed_version) !== null ? l("Micrologiciel", majDispo ? `${maj.installed_version} → ${maj.latest_version} disponible` : String(maj.installed_version)) : null,
-  ]);
-
-  return { ts: live?.ts ?? null, groupes };
+  return {
+    ts: live?.ts ?? null,
+    anomalie: anomalie ? { label: ANOMALIES[anomalie] ?? anomalie, alerte: anomalie !== "normal" } : null,
+    verrou: raw.child_lock === "LOCK" ? true : raw.child_lock === "UNLOCK" ? false : null,
+    unite: raw.irrigation_amount_unit === "gallon" ? "gal" : "L",
+    enCours: hasEnCours ? { dureeS: num(raw[`real_time_irrigation_duration${sfx}`]), volume: num(raw.real_time_irrigation_volume) } : null,
+    derniereHeure: hasHeure ? { dureeS: num(raw[`hour_irrigation_duration${sfx}`]), volume: num(raw.hour_irrigation_volume) } : null,
+    cycle,
+    reglages: {
+      mode: mode ? MODES[mode] ?? mode : null,
+      dureeS: num(raw.irrigation_duration),
+      volume: (num(raw.irrigation_amount) ?? 0) > 0 ? num(raw.irrigation_amount) : null,
+      alarmeFuite: alarmes ? { actif: alarmes.enable_alarm_water_leak === true, minutes: num(alarmes.alarm_water_leak_duration) } : null,
+      alarmeManque: alarmes ? { actif: alarmes.enable_alarm_water_shortage === true, minutes: num(alarmes.alarm_water_shortage_duration) } : null,
+      fermetureAuto: alarmes ? alarmes.enable_water_shortage_auto_close === true : null,
+      reportPluie: heure(raw.rain_delay_end_datetime),
+    },
+    appareil: {
+      batterie: num(raw.battery),
+      signal: num(raw.linkquality),
+      vu: heure(raw.last_seen),
+      firmware: maj && num(maj.installed_version) !== null ? String(maj.installed_version) : null,
+      majDispo: maj?.state === "available",
+    },
+  };
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AutoRefresh from "@/components/AutoRefresh";
+import VanneStatsView from "@/components/VanneStatsView";
 import { BarreGlobale, CanalControles, GlobalForm, VuAlertes } from "@/components/IrrigationForms";
 import { alertesNonVues, listCanauxVue, listLog, type CanalVue, type EtatCanal } from "@/lib/irrigation-service";
 import { resumeMeteo } from "@/lib/meteo";
@@ -66,25 +67,10 @@ function Carte({ c }: { c: CanalVue }) {
         <details className="rounded-lg border border-border">
           <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium">
             📊 Stats de la vanne
-            {c.vanneStats?.groupes.some((g) => g.lignes.some((l) => l.alerte)) && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-700">⚠️ alerte</span>}
+            {(c.vanneStats?.anomalie?.alerte || (c.vanneStats?.appareil.batterie ?? 100) <= 20) && <span className="ml-2 rounded-full bg-red-100 px-2 py-0.5 text-xs text-red-700">⚠️ alerte</span>}
           </summary>
           {c.vanneStats ? (
-            <div className="space-y-3 border-t border-border px-3 py-3 text-sm">
-              {c.vanneStats.groupes.map((g) => (
-                <div key={g.titre}>
-                  <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{g.titre}</div>
-                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
-                    {g.lignes.map((l) => (
-                      <div key={l.label} className="contents">
-                        <dt className="text-muted">{l.label}</dt>
-                        <dd className={l.alerte ? "font-semibold text-red-700 dark:text-red-400" : ""}>{l.valeur}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              ))}
-              <div className="text-xs text-muted">Dernier message : {ilYaMin(c.vanneStats.ts)}</div>
-            </div>
+            <VanneStatsView s={c.vanneStats} vu={ilYaMin(c.vanneStats.ts)} />
           ) : (
             <p className="border-t border-border px-3 py-3 text-sm text-muted">Aucun message reçu de la vanne depuis le démarrage de l&apos;application.</p>
           )}
