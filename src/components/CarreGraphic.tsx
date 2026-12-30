@@ -121,23 +121,11 @@ export default function CarreGraphic({
     <svg viewBox={`0 0 ${vw} ${vh}`} className={px ? undefined : className} {...svgProps} role="img" aria-label={`Carré de ${cm(longueur)} sur ${cm(largeur)}${hauteur ? `, hauteur ${cm(hauteur)}` : ""}`}>
       <defs>
         {/* Veinures du bois : bruit étiré horizontalement */}
-        <filter id={`grain${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.55" numOctaves="2" seed="7" result="n" />
-          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.09  0 0 0 0 0.03  1.5 0 0 0 -0.4" result="c" />
-          <feComposite in="c" in2="SourceAlpha" operator="in" />
-        </filter>
+        <pattern id={`grain${uid}`} width="128" height="128" patternUnits="userSpaceOnUse"><image href="/tex/grain.png" width="128" height="128" /></pattern>
         {/* Terre : grain fin brun, opaque */}
-        <filter id={`terre${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="11" result="n" />
-          <feColorMatrix in="n" type="matrix" values="0.5 0 0 0 0.04  0.34 0 0 0 0.025  0.21 0 0 0 0.012  0 0 0 0 1" result="c" />
-          <feComposite in="c" in2="SourceAlpha" operator="in" />
-        </filter>
+        <pattern id={`terre${uid}`} width="128" height="128" patternUnits="userSpaceOnUse"><image href="/tex/terre.png" width="128" height="128" /></pattern>
         {/* Herbe */}
-        <filter id={`herbe${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.7 0.5" numOctaves="2" seed="4" result="n" />
-          <feColorMatrix in="n" type="matrix" values="0.3 0 0 0 0.06  0.55 0 0 0 0.2  0.2 0 0 0 0.04  0 0 0 0 1" result="c" />
-          <feComposite in="c" in2="SourceAlpha" operator="in" />
-        </filter>
+        <pattern id={`herbe${uid}`} width="128" height="128" patternUnits="userSpaceOnUse"><image href="/tex/herbe.png" width="128" height="128" /></pattern>
         <filter id={`flou${uid}`} x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="2.5" /></filter>
         <linearGradient id={`bois${uid}`} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#d9a566" /><stop offset="1" stopColor="#b97f45" />
@@ -165,16 +153,16 @@ export default function CarreGraphic({
       {/* Sol herbeux et ombre portée */}
       {!sceneSol && <g clipPath={`url(#clipHerbe${uid})`}>
         <ellipse cx={x0 + (L + dx) / 2} cy={yg - dy / 2 + 2} rx={Math.min(vw / 2, (L + dx) / 2 + 28)} ry={Math.min(vh / 2, dy / 2 + 22)} fill={`url(#sol${uid})`} />
-        <ellipse cx={x0 + (L + dx) / 2} cy={yg - dy / 2 + 2} rx={Math.min(vw / 2, (L + dx) / 2 + 28)} ry={Math.min(vh / 2, dy / 2 + 22)} fill="#fff" filter={f("herbe")} opacity="0.35" />
+        <ellipse cx={x0 + (L + dx) / 2} cy={yg - dy / 2 + 2} rx={Math.min(vw / 2, (L + dx) / 2 + 28)} ry={Math.min(vh / 2, dy / 2 + 22)} fill={f("herbe")} opacity="0.35" />
       </g>}
       <polygon points={poly(ombre)} fill="#000" opacity="0.4" filter={f("flou")} />
 
       {poteaux.map((p, i) => (
         <g key={i}>
           <polygon points={poly(p.avant)} fill="#b98348" />
-          <polygon points={poly(p.avant)} fill="#fff" filter={f("grain")} />
+          <polygon points={poly(p.avant)} fill={f("grain")} />
           <polygon points={poly(p.droite)} fill="#7d4f27" />
-          <polygon points={poly(p.droite)} fill="#fff" filter={f("grain")} />
+          <polygon points={poly(p.droite)} fill={f("grain")} />
           <polygon points={poly(p.avant)} fill="none" stroke="#3a210d" strokeOpacity="0.7" strokeWidth={0.7} strokeLinejoin="round" />
           <polygon points={poly(p.droite)} fill="none" stroke="#3a210d" strokeOpacity="0.7" strokeWidth={0.7} strokeLinejoin="round" />
         </g>
@@ -184,14 +172,14 @@ export default function CarreGraphic({
         <>
           {/* Face avant */}
           <polygon points={poly(front)} fill={f("bois")} />
-          <polygon points={poly(front)} fill="#fff" filter={f("grain")} />
+          <polygon points={poly(front)} fill={f("grain")} />
           {joints.map((j, i) => (
             <line key={i} x1={x0} x2={x0 + L} y1={yb - Hh * j} y2={yb - Hh * j} stroke="#4a2c12" strokeOpacity="0.75" strokeWidth={0.9} />
           ))}
           <line x1={x0} x2={x0 + L} y1={yt + 0.5} y2={yt + 0.5} stroke="#fff" strokeOpacity="0.35" strokeWidth={0.8} />
           {/* Face droite, dans l'ombre */}
           <polygon points={poly(side)} fill={f("boisCote")} />
-          <polygon points={poly(side)} fill="#fff" filter={f("grain")} />
+          <polygon points={poly(side)} fill={f("grain")} />
           {joints.map((j, i) => (
             <line key={i} x1={x0 + L} x2={x0 + L + dx} y1={yb - Hh * j} y2={yb - dy - Hh * j} stroke="#3a210d" strokeOpacity="0.8" strokeWidth={0.9} />
           ))}
@@ -203,12 +191,12 @@ export default function CarreGraphic({
 
       {/* Dessus : rebord en bois, puis terre en contrebas */}
       <polygon points={poly(rim)} fill={f("dessus")} />
-      <polygon points={poly(rim)} fill="#fff" filter={f("grain")} />
+      <polygon points={poly(rim)} fill={f("grain")} />
       <polygon points={poly(rim)} fill="none" stroke="#4a2c12" strokeOpacity="0.6" strokeWidth={0.8} strokeLinejoin="round" />
       <polygon points={poly(inner)} fill="#2a1a0e" />
       {/* Tout l'intérieur est rogné à l'ouverture : la terre, en contrebas, ne recouvre jamais les rebords avant et droit */}
       <g clipPath={f("ouv")}>
-      <polygon points={poly(terre)} fill="#fff" filter={f("terre")} />
+      <polygon points={poly(terre)} fill={f("terre")} />
       {/* Parois intérieures visibles */}
       {creux > 0 && (
         <>

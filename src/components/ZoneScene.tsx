@@ -63,14 +63,14 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
       <g key={key}>
         <polygon points={pts([P(x0 + 0.1, y0 - 0.05), P(x1 + 0.35, y0 - 0.05), P(x1 + 0.35 + (y1 - y0) * 0.4, y1), P(x0 + 0.15, y1)])} fill="#000" opacity={0.28} filter={f("flou")} />
         <polygon points={pts(fr)} fill={c.front} />
-        <polygon points={pts(fr)} fill="#fff" filter={f("grain")} />
+        <polygon points={pts(fr)} fill={f("grain")} />
         {joints.map((j, i) => <line key={i} x1={P(x0, y0, h * j)[0]} x2={P(x1, y0, h * j)[0]} y1={P(x0, y0, h * j)[1]} y2={P(x1, y0, h * j)[1]} stroke="#4a2c12" strokeOpacity={0.55} strokeWidth={0.9} />)}
         <polygon points={pts(sd)} fill={c.side} />
-        <polygon points={pts(sd)} fill="#fff" filter={f("grain")} />
+        <polygon points={pts(sd)} fill={f("grain")} />
         {joints.map((j, i) => <line key={i} x1={P(x1, y0, h * j)[0]} y1={P(x1, y0, h * j)[1]} x2={P(x1, y1, h * j)[0]} y2={P(x1, y1, h * j)[1]} stroke="#3a210d" strokeOpacity={0.6} strokeWidth={0.9} />)}
         <polygon points={pts(sd)} fill="#000" opacity={0.08} />
         <polygon points={pts(tp)} fill={c.top} />
-        <polygon points={pts(tp)} fill="#fff" filter={f("grain")} />
+        <polygon points={pts(tp)} fill={f("grain")} />
         {[fr, sd, tp].map((poly, i) => <polygon key={i} points={pts(poly)} fill="none" {...STROKE} />)}
         {d.porte && (() => {
           const [px, pw, ph] = d.porte;
@@ -102,7 +102,7 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
         {mur > 0 && (
           <>
             <polygon points={pts(murFace)} fill={f(cote ? "murCote" : "mur")} />
-            <polygon points={pts(murFace)} fill="#fff" filter={f("dalle")} opacity={0.5} />
+            <polygon points={pts(murFace)} fill={f("dalle")} opacity={0.5} />
             {Array.from({ length: Math.round(L / 0.5) - 1 }, (_, i) => {
               const t = ((i + 1) * 0.5) / L, x = mx0 + (mx1 - mx0) * t, y = my0 + (my1 - my0) * t;
               return <line key={i} x1={P(x, y)[0]} y1={P(x, y)[1]} x2={P(x, y, mur)[0]} y2={P(x, y, mur)[1]} stroke="#6f685a" strokeOpacity={0.3} strokeWidth={0.6} />;
@@ -119,7 +119,7 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
         {h > 0 && (
           <>
             <polygon points={pts(face)} fill={f(cote ? "clotCote" : "clot")} />
-            <polygon points={pts(face)} fill="#fff" filter={f("grainV")} />
+            <polygon points={pts(face)} fill={f("grainV")} />
             {Array.from({ length: Math.round(L / 0.14) - 1 }, (_, i) => {
               const t = ((i + 1) * 0.14) / L, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
               return <line key={i} x1={P(x, y, mur)[0]} y1={P(x, y, mur)[1]} x2={P(x, y, mur + h)[0]} y2={P(x, y, mur + h)[1]} stroke="#4a2c12" strokeOpacity={0.35} strokeWidth={0.6} />;
@@ -206,31 +206,13 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
   items.sort((a, b) => b.y - a.y || a.x - b.x);
 
   return (
-    // Scène statique mais lourde (filtres de bruit, flous) : calque GPU dédié (rastérisé une seule fois, le scroll ne fait que le déplacer)
-    // et `content-visibility` pour ne rien peindre tant que la scène est hors écran.
-    <div className={className} style={{ contentVisibility: "auto", containIntrinsicSize: `auto ${vw.toFixed(0)}px ${vh}px` }}>
-    <svg viewBox={`0 0 ${vw.toFixed(0)} ${vh}`} className="block w-full" style={{ transform: "translateZ(0)", willChange: "transform" }} role="img" aria-label={`Plan isométrique de la zone ${scene.nom}`}>
+    <div className={className}>
+    <svg viewBox={`0 0 ${vw.toFixed(0)} ${vh}`} className="block w-full" role="img" aria-label={`Plan isométrique de la zone ${scene.nom}`}>
       <defs>
-        <filter id={`grain${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.55" numOctaves="2" seed="7" result="n" />
-          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.09  0 0 0 0 0.03  1.5 0 0 0 -0.4" result="c" />
-          <feComposite in="c" in2="SourceAlpha" operator="in" />
-        </filter>
-        <filter id={`grainV${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.55 0.012" numOctaves="2" seed="3" result="n" />
-          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.18  0 0 0 0 0.09  0 0 0 0 0.03  1.5 0 0 0 -0.4" result="c" />
-          <feComposite in="c" in2="SourceAlpha" operator="in" />
-        </filter>
-        <filter id={`herbe${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.35 0.5" numOctaves="2" seed="4" result="n" />
-          <feColorMatrix in="n" type="matrix" values="0.3 0 0 0 0.06  0.55 0 0 0 0.2  0.2 0 0 0 0.04  0 0 0 0 1" result="c" />
-          <feComposite in="c" in2="SourceAlpha" operator="in" />
-        </filter>
-        <filter id={`dalle${uid}`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="2" seed="9" result="n" />
-          <feColorMatrix in="n" type="matrix" values="0.25 0 0 0 0.55  0.25 0 0 0 0.52  0.22 0 0 0 0.47  0 0 0 0 1" result="c" />
-          <feComposite in="c" in2="SourceAlpha" operator="in" />
-        </filter>
+        <pattern id={`grain${uid}`} width="128" height="128" patternUnits="userSpaceOnUse"><image href="/tex/grain.png" width="128" height="128" /></pattern>
+        <pattern id={`grainV${uid}`} width="128" height="128" patternUnits="userSpaceOnUse"><image href="/tex/grainV.png" width="128" height="128" /></pattern>
+        <pattern id={`herbe${uid}`} width="128" height="128" patternUnits="userSpaceOnUse"><image href="/tex/herbe.png" width="128" height="128" /></pattern>
+        <pattern id={`dalle${uid}`} width="128" height="128" patternUnits="userSpaceOnUse"><image href="/tex/dalle.png" width="128" height="128" /></pattern>
         <filter id={`flou${uid}`} x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="4" /></filter>
         <linearGradient id={`bois${uid}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d9a566" /><stop offset="1" stopColor="#b97f45" /></linearGradient>
         <linearGradient id={`boisCote${uid}`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#a8703a" /><stop offset="1" stopColor="#80522a" /></linearGradient>
@@ -249,12 +231,12 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
 
       {/* Sol et terrasse */}
       <polygon points={pts(sol)} fill="#6aa84f" />
-      <polygon points={pts(sol)} fill="#fff" filter={f("herbe")} opacity={0.55} />
+      <polygon points={pts(sol)} fill={f("herbe")} opacity={0.55} />
       <polygon points={pts(sol)} fill="none" stroke="#2f5b22" strokeOpacity={0.5} />
       {allee && (
         <>
           <polygon points={pts(allee)} fill="#c9c0ae" />
-          <polygon points={pts(allee)} fill="#fff" filter={f("dalle")} opacity={0.8} />
+          <polygon points={pts(allee)} fill={f("dalle")} opacity={0.8} />
           <polygon points={pts(allee)} fill="none" stroke="#7d7566" strokeWidth={1.1} />
           {Array.from({ length: Math.ceil(scene.allee!.y1) - 1 }, (_, i) => (
             <line key={i} x1={P(scene.allee!.x0, i + 1)[0]} y1={P(scene.allee!.x0, i + 1)[1]} x2={P(scene.allee!.x1, i + 1)[0]} y2={P(scene.allee!.x1, i + 1)[1]} stroke="#7d7566" strokeOpacity={0.35} strokeWidth={0.7} />
@@ -262,7 +244,7 @@ export default function ZoneScene({ scene, carres, className = "w-full" }: { sce
         </>
       )}
       <polygon points={pts(terrasse)} fill="#c9c0ae" />
-      <polygon points={pts(terrasse)} fill="#fff" filter={f("dalle")} opacity={0.8} />
+      <polygon points={pts(terrasse)} fill={f("dalle")} opacity={0.8} />
       <polygon points={pts(terrasse)} fill="none" stroke="#7d7566" strokeWidth={1.1} />
       {Array.from({ length: 20 }, (_, i) => {
         const x = scene.terrasse.x0 + (i + 1) * 0.6;
