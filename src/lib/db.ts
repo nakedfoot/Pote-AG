@@ -257,6 +257,22 @@ const MIGRATIONS: string[] = [
   ALTER TABLE capteur ADD COLUMN voies TEXT NOT NULL DEFAULT '';
   ALTER TABLE irrigation_canal ADD COLUMN voie TEXT;
   `,
+  // v23 : sondes « disponibles » dans l'application (capteur.actif) et types de données retenus pour chacune
+  // (capteur_champ_actif). Les sondes déjà posées sur un carré restent actives, avec tous leurs champs et la batterie.
+  `
+  ALTER TABLE capteur ADD COLUMN actif INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE capteur_champ_actif (
+    capteur_id INTEGER NOT NULL REFERENCES capteur(id) ON DELETE CASCADE,
+    champ TEXT NOT NULL,
+    PRIMARY KEY (capteur_id, champ)
+  );
+  UPDATE capteur SET actif = 1 WHERE commutable = 0 AND id IN (SELECT capteur_id FROM carre_capteur);
+  INSERT OR IGNORE INTO capteur_champ_actif (capteur_id, champ)
+    SELECT c.id, json_extract(j.value, '$.champ')
+    FROM capteur c JOIN json_each(CASE WHEN json_valid(c.champs) THEN c.champs ELSE '[]' END) j
+    WHERE c.actif = 1 AND json_extract(j.value, '$.champ') IS NOT NULL;
+  INSERT OR IGNORE INTO capteur_champ_actif (capteur_id, champ) SELECT id, 'battery' FROM capteur WHERE actif = 1;
+  `,
 ];
 
 const quote = (s: string) => `'${s.replace(/'/g, "''")}'`;
@@ -276,10 +292,12 @@ export function majMetriquesCapteurs() {
       DELETE FROM capteur_metrique;
       INSERT INTO capteur_metrique (capteur_id, metrique, champ)
         SELECT capteur_id, metrique, MIN(champ) FROM (
-          SELECT capteur_id, champ, CASE ${cases} END AS metrique FROM (
+          SELECT t.capteur_id AS capteur_id, t.champ AS champ, CASE ${cases.replaceAll("WHEN champ", "WHEN t.champ")} END AS metrique FROM (
             SELECT c.id AS capteur_id, json_extract(j.value, '$.champ') AS champ
             FROM capteur c JOIN json_each(CASE WHEN json_valid(c.champs) THEN c.champs ELSE '[]' END) j
-          )
+            WHERE c.actif = 1
+          ) t
+          WHERE EXISTS (SELECT 1 FROM capteur_champ_actif a WHERE a.capteur_id = t.capteur_id AND a.champ = t.champ)
         ) WHERE metrique IS NOT NULL GROUP BY capteur_id, metrique;`);
     d.exec("COMMIT");
   } catch (e) {

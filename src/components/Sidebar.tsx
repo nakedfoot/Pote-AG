@@ -19,6 +19,7 @@ const AGENCEMENT: Item[] = [
   { href: "/carres", label: "Carrés", icon: "bac" },
   { href: "/zones", label: "Zones", icon: "zone" },
   { href: "/irrigation", label: "Irrigation", icon: "arrosoir" },
+  { href: "/sondes", label: "Sondes", icon: "ondes" },
 ];
 
 const SETTINGS: Item[] = [

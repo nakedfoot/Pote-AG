@@ -62,7 +62,7 @@ export async function saveCarre(formData: FormData) {
 
   // Sondes du carré : plusieurs par carré, et une même sonde peut servir à plusieurs carrés
   const sondes = [...new Set(formData.getAll("capteur_ids").map(Number).filter((n) => Number.isInteger(n) && n > 0))]
-    .filter((cid) => get("SELECT 1 FROM capteur WHERE id = ? AND commutable = 0", cid));
+    .filter((cid) => get("SELECT 1 FROM capteur WHERE id = ? AND commutable = 0 AND actif = 1", cid));
   run("DELETE FROM carre_capteur WHERE carre_id = ?", carreId);
   for (const cid of sondes) {
     run("INSERT INTO carre_capteur (carre_id, capteur_id) VALUES (?, ?)", carreId, cid);

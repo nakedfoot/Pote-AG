@@ -131,9 +131,9 @@ export function plantMesures(p: Plant): PlantMesure[] {
 }
 
 export type SondeCarre = { id: number; nom: string; modele: string | null };
-/** Sondes (appareils non commutables) disponibles pour être posées sur un carré. */
+/** Sondes (appareils non commutables) rendues disponibles (page Sondes) pour être posées sur un carré. */
 export const listSondesDisponibles = () =>
-  all<SondeCarre>("SELECT id, friendly_name nom, modele FROM capteur WHERE commutable = 0 ORDER BY friendly_name");
+  all<SondeCarre>("SELECT id, friendly_name nom, modele FROM capteur WHERE commutable = 0 AND actif = 1 ORDER BY friendly_name");
 /** Sondes posées sur chaque carré : carre_id -> ids de sondes. */
 export function sondesParCarre(): Map<number, number[]> {
   const out = new Map<number, number[]>();
@@ -219,9 +219,13 @@ export function plantStatus(p: Plant): PlantStatus {
   const etats = mesures.filter((m) => m.metrique === "hum_sol").map((m) => m.etat);
   const pire: Etat = etats.includes("haut") ? "haut" : etats.includes("bas") ? "bas" : etats.includes("ok") ? "ok" : "inconnu";
   const perime = mesures.some((m) => m.ts === null || Date.now() - m.ts > STALE_MS);
-  // Batterie : dernière valeur reçue (mémoire) des capteurs associés.
+  // Batterie : dernière valeur reçue (mémoire) des sondes actives du carré dont la batterie est retenue (page Sondes).
   const noms = all<{ friendly_name: string }>(
-    "SELECT DISTINCT c.friendly_name FROM plant_capteur pc JOIN capteur c ON c.id = pc.capteur_id WHERE pc.plant_id = ?", p.id,
+    `SELECT DISTINCT c.friendly_name FROM plant p
+     JOIN carre_capteur cc ON cc.carre_id = p.carre_id
+     JOIN capteur c ON c.id = cc.capteur_id AND c.actif = 1
+     JOIN capteur_champ_actif a ON a.capteur_id = c.id AND a.champ = 'battery'
+     WHERE p.id = ?`, p.id,
   );
   const bats = noms.map((n) => getLive(n.friendly_name)?.values.battery).filter((b): b is number => typeof b === "number");
   const batterie = bats.length ? Math.min(...bats) : null;
