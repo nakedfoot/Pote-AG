@@ -6,6 +6,7 @@ import { meteoActuelle, meteoFiable, pluiePassee, pluiePrevue, refreshMeteo, tem
 import { deviceState, getPublishDeps, isMqttConnected, propEtat, publishCommand } from "./mqtt-service";
 import { publishIrrigation, publishIrrigationAlerte } from "./mqtt-publish";
 import { getIrrigationSettings, type IrrigationSettings } from "./settings";
+import { statsVanne, type VanneStats } from "./vanne-stats";
 
 /**
  * Moteur d'irrigation : toutes les 15 s, pour chaque canal, applique les règles et pilote la vanne (Zigbee2MQTT).
@@ -511,6 +512,7 @@ export type CanalVue = {
   secondesRestantes: number | null;
   manuel: boolean;
   vanneEtat: string | null;
+  vanneStats: VanneStats | null;
   dernier: { ts: number; message: string; niveau: string } | null;
 };
 
@@ -553,6 +555,7 @@ export function listCanauxVue(): CanalVue[] {
       secondesRestantes: secondes,
       manuel: !!run?.manuel,
       vanneEtat: c.vanne ? io.etatVanne(c.vanne, c.voie) : null,
+      vanneStats: c.vanne ? statsVanne(c.vanne, c.voie) : null,
       dernier: get<{ ts: number; message: string; niveau: string }>("SELECT ts, message, niveau FROM irrigation_log WHERE canal_id = ? AND type != 'bloque' ORDER BY ts DESC, id DESC LIMIT 1", c.id) ?? null,
     };
   });

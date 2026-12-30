@@ -162,7 +162,7 @@ function handleDeviceState(friendly: string, payload: Buffer) {
   const now = Date.now();
   // On fusionne : certains capteurs n'envoient qu'une partie des champs à chaque message.
   const prev = s.live.get(friendly);
-  s.live.set(friendly, { values: { ...(prev?.values ?? {}), ...values }, etats: { ...(prev?.etats ?? {}), ...etats }, ts: now });
+  s.live.set(friendly, { values: { ...(prev?.values ?? {}), ...values }, etats: { ...(prev?.etats ?? {}), ...etats }, raw: { ...(prev?.raw ?? {}), ...(data as Record<string, unknown>) }, ts: now });
   if (Object.keys(values).length === 0) return;
 
   const cap = get<{ id: number }>("SELECT id FROM capteur WHERE friendly_name = ?", friendly);
